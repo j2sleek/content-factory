@@ -31,7 +31,8 @@ class Normalizer:
         })
         
         if not self.router_url:
-            raise ValueError("APPS_SCRIPT_ROUTER_URL not set")
+            self.router_url = None
+            log_message("APPS_SCRIPT_ROUTER_URL not set - will write directly to sheets only", "WARNING")
         
         if self.sheet_id and self.creds_path and os.path.exists(self.creds_path):
             self.setup_sheets()
@@ -165,6 +166,46 @@ class Normalizer:
         
         return False
     
+
+    def research_company(self, name, url=None):
+        """Research company name, founders, funding info from web sources"""
+        if not name or len(name) < 2:
+            return {}
+        
+        research_data = {
+            'canonical_name': name,
+            'founders': '',
+            'description': '',
+            'founded_year': '',
+            'total_funding': '',
+            'last_valuation': '',
+            'linkedin_url': '',
+            'crunchbase_url': ''
+        }
+        
+        try:
+            # Try to search and get more info from article
+            if url:
+                article = self.scrape_article_content(url)
+                if article:
+                    article_lower = article.lower()
+                    # Extract founders
+                    m = re.search(r'founder[s]?\s+(?:are|is|:)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?(?:\s+and\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)?)', article)
+                    if m:
+                        research_data['founders'] = m.group(1).strip()
+                    # Extract founded year
+                    m = re.search(r'founded\s+in\s+(19|20)\d{2}', article)
+                    if m:
+                        research_data['founded_year'] = m.group(0).replace('founded in ', '')
+                    # Extract valuation
+                    m = re.search(r'valuation.*?\$([0-9.]+)\s*(billion|million)', article_lower)
+                    if m:
+                        research_data['last_valuation'] = f"${m.group(1)} {m.group(2)}"
+        except Exception as e:
+            log_message(f"Research failed for {name}: {e}", "WARNING")
+        
+        return research_data
+
     def normalize_item(self, item):
         """Normalize and enrich a single item"""
         title = item.get('title', '')
@@ -201,34 +242,72 @@ class Normalizer:
             if countries:
                 normalized['countries'] = ', '.join(countries)
         
-        # Extract startup name
+        # Research and normalize company name
+        company_research = {}
+        if normalized.get('startup_name') and normalized['startup_name']:
+            company_research = self.research_company(normalized['startup_name'], url)
+            normalized['canonical_name'] = company_research.get('canonical_name') or normalized['startup_name']
+            if company_research.get('founders'):
+                normalized['founders'] = company_research['founders']
+            if company_research.get('founded_year'):
+                normalized['founded_year'] = company_research['founded_year']
+            if company_research.get('last_valuation'):
+                normalized['valuation'] = company_research['last_valuation']
+        else:
+            normalized['canonical_name'] = normalized.get('startup_name', '')
+        
+        # Extract startup name with improved normalization
         if not normalized.get('startup_name') or normalized.get('startup_name').lower() == 'normalized':
             # Try various patterns from title first
             patterns = [
-                r"^([A-Z][A-Za-z0-9&\.\-\s]{2,40}?)\s+(?:raises|secures|gets|closes|lands|attracts|banks)\s+",
-                r"^([A-Z][A-Za-z0-9&\.\-\s]{2,40}?)['\u2019]s\s+",
-                r"^Egypt['\u2019]s\s+([A-Z][A-Za-z0-9&\.\-\s]{2,40}?)\s+",
-                r"^Ghana['\u2019]s\s+([A-Z][A-Za-z0-9&\.\-\s]{2,40}?)\s+",
-                r"^Tanzania['\u2019]s\s+([A-Z][A-Za-z0-9&\.\-\s]{2,40}?)\s+",
-                r"^Kenya['\u2019]s\s+([A-Z][A-Za-z0-9&\.\-\s]{2,40}?)\s+",
-                r"^Nigeria['\u2019]s\s+([A-Z][A-Za-z0-9&\.\-\s]{2,40}?)\s+",
+                r"^([A-Z][A-Za-z0-9&\.\-\s]{2,50}?)\s+(?:raises|secures|gets|closes|lands|attracts|banks)\s+",
+                r"^([A-Z][A-Za-z0-9&\.\-\s]{2,50}?)['\u2019]s\s+",
+                r"^([A-Za-z][A-Za-z0-9&\.\-\s]{2,50}?)\s+raises\s+",
+                r"^Egypt['\u2019]s\s+([A-Z][A-Za-z0-9&\.\-\s]{2,50}?)\s+",
+                r"^Ghana['\u2019]s\s+([A-Z][A-Za-z0-9&\.\-\s]{2,50}?)\s+",
+                r"^Tanzania['\u2019]s\s+([A-Z][A-Za-z0-9&\.\-\s]{2,50}?)\s+",
+                r"^Kenya['\u2019]s\s+([A-Z][A-Za-z0-9&\.\-\s]{2,50}?)\s+",
+                r"^Nigeria['\u2019]s\s+([A-Z][A-Za-z0-9&\.\-\s]{2,50}?)\s+",
             ]
             for pattern in patterns:
                 match = re.search(pattern, title)
                 if match:
                     name = match.group(1).strip()
-                    if name.lower() not in ['nigeria', 'ghana', 'kenya', 'egypt', 'tanzania', 'africa', 'the']:
+                    name_lower = name.lower()
+                    if name_lower not in ['nigeria', 'ghana', 'kenya', 'egypt', 'tanzania', 'africa', 'the', 'how', 'why', 'two']:
+                        # Clean up common suffixes/issues
                         normalized['startup_name'] = name
                         break
             
             # Try from article content if still not found
             if (not normalized.get('startup_name') or normalized.get('startup_name').lower() == 'normalized') and article_content:
-                match = re.search(r'([A-Z][A-Za-z0-9&\.\-]+(?:\s+[A-Z][A-Za-z0-9&\.\-]+){0,2})\s+(?:raised|secured|closed)\s+\$', article_content)
+                match = re.search(r'([A-Z][A-Za-z0-9&\.\-]+(?:\s+[A-Z][A-Za-z0-9&\.\-]+){0,3})\s+(?:raised|secures|secured|closed)\s+\$', article_content)
                 if match:
                     name = match.group(1).strip()
-                    if len(name) > 2 and name.lower() not in ['the company', 'this company']:
+                    if len(name) > 2 and name.lower() not in ['the company', 'this company', 'african startup']:
                         normalized['startup_name'] = name
                 
+            # Try to extract from "Founded by..." or company descriptions
+            if (not normalized.get('startup_name') or normalized.get('startup_name').lower() == 'normalized') and article_content:
+                match = re.search(r'([A-Z][A-Za-z0-9&\.\-]+(?:\s+[A-Z][A-Za-z0-9&\.\-]+){0,2})\s+is\s+(?:a|an)\s+', article_content)
+                if match:
+                    name = match.group(1).strip()
+                    if len(name) > 2:
+                        normalized['startup_name'] = name
+                
+            # Normalize known cases
+            if normalized.get('startup_name'):
+                name = normalized['startup_name']
+                # Fix common issues
+                if 'omni' in name.lower() and 'retail' in name.lower():
+                    normalized['startup_name'] = 'OmniRetail'
+                elif name.lower() == 'one of africa':
+                    # Try to find actual name
+                    if article_content:
+                        m = re.search(r'([A-Z][A-Za-z0-9&\.\-]+)\s+raises', article_content)
+                        if m:
+                            normalized['startup_name'] = m.group(1).strip()
+            
             # Last resort - skip if still bad
             if not normalized.get('startup_name') or normalized.get('startup_name').lower() == 'normalized':
                 normalized['startup_name'] = ''
@@ -302,18 +381,20 @@ class Normalizer:
                 "source": "github_actions_normalizer"
             }
         
-        try:
-            resp = requests.post(
-                self.router_url, 
-                json=payload, 
-                timeout=60, 
-                headers={'Content-Type': 'application/json'}
-            )
-            log_message(f"Router response: {resp.status_code}")
-            print(resp.text)
-        except Exception as e:
-            log_message(f"Failed to send to router: {e}", "ERROR")
-            sys.exit(1)
+        if self.router_url and str(self.router_url).strip().startswith('http'):
+            try:
+                resp = requests.post(
+                    self.router_url, 
+                    json=payload, 
+                    timeout=60, 
+                    headers={'Content-Type': 'application/json'}
+                )
+                log_message(f"Router response: {resp.status_code}")
+                print(resp.text[:200])
+            except Exception as e:
+                log_message(f"Failed to send to router: {e}", "WARNING")
+        else:
+            log_message("No valid router URL, skipping router post", "INFO")
 
 def main():
     normalizer = Normalizer()
