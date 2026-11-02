@@ -1,0 +1,52 @@
+name: AI Normalize Companies
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Force normalize all'
+        required: false
+        default: 'false'
+  repository_dispatch:
+    types: [trigger-ai-normalize]
+
+jobs:
+  ai-normalize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+        
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+        
+      - name: Write credentials
+        run: |
+          echo '${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}' > /tmp/service_account.json
+        
+      - name: Generate normalization prompts
+        env:
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: /tmp/service_account.json
+        run: |
+          PYTHONPATH=. python scripts/ai_normalize.py
+          
+      - name: Upload prompts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-normalize-prompts
+          path: |
+            /tmp/ai_normalize_*.json
+          retention-days: 7
+          
+      - name: Cleanup
+        if: always()
+        run: |
+          rm -f /tmp/service_account.json
