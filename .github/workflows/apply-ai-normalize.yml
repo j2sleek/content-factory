@@ -1,0 +1,40 @@
+name: Apply AI Normalization
+
+on:
+  push:
+    paths:
+      - 'ai_normalize_result_*.json'
+  workflow_dispatch:
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+        
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+        
+      - name: Write credentials
+        run: |
+          echo '${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}' > /tmp/service_account.json
+        
+      - name: Apply AI normalization results
+        env:
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: /tmp/service_account.json
+        run: |
+          PYTHONPATH=. python scripts/apply_ai_normalization.py
+          
+      - name: Cleanup
+        if: always()
+        run: |
+          rm -f /tmp/service_account.json /tmp/ai_normalize_result_*.json
