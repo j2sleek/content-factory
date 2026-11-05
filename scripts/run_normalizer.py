@@ -149,7 +149,10 @@ class Normalizer:
             'second fund', 'new fund', 'closes fund', 'vc fund raises',
             'selected for', 'showcase', 'demo day', 'batch of startups',
             'insights', 'report', 'metrics', 'survey', 'ranking', 'top 10', 'top startups',
-            'analysis', 'opinion', 'commentary'
+            'analysis', 'opinion', 'commentary',
+            'commercial paper', 'cp issuance', 'debt issuance', 'bond issuance',
+            'repays', 'repayment', 'airlines raises', 'world bank raises alarm',
+            'external debt', 'series 1 issuance'
         ]
         
         if any(ex in text for ex in exclude_strong):

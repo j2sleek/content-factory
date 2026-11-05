@@ -81,8 +81,8 @@ jobs:
               deal_id=$(python3 -c "import json; print(json.load(open('$prompt_file')).get('deal_id',''))")
               echo "Processing $base (deal: $deal_id)"
               prompt=$(python3 -c "import json; print(json.load(open('$prompt_file'))['prompt'])")
-              # Run opencode and try to extract JSON result
-              result=$("$OPENCODE_BIN" run --prompt "$prompt" 2>/dev/null || true)
+              # Run opencode with auto-approve for tool use (web search) and try to extract JSON result
+              result=$("$OPENCODE_BIN" run --auto --prompt "$prompt" 2>/dev/null || true)
               # Try to extract JSON block from result
               echo "$result" > "/tmp/opencode_raw_${base}.txt"
               python3 << PY
