@@ -1,0 +1,140 @@
+name: Full Pipeline (Self-Hosted)
+
+on:
+  schedule:
+    - cron: '0 6 * * *'  # 6 AM UTC daily
+  workflow_dispatch:
+    inputs:
+      skip_scrape:
+        description: 'Skip scraping step'
+        required: false
+        default: 'false'
+        type: boolean
+      process_ai:
+        description: 'Process AI normalization with opencode'
+        required: false
+        default: 'true'
+        type: boolean
+
+jobs:
+  pipeline:
+    runs-on: self-hosted
+    timeout-minutes: 120
+    env:
+      SHEET_ID: ${{ secrets.SHEET_ID }}
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      APPS_SCRIPT_ROUTER_URL: ${{ secrets.APPS_SCRIPT_ROUTER_URL }}
+      PYTHONPATH: .
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python deps (if needed)
+        run: |
+          if [ ! -d "venv" ]; then
+            python3 -m venv venv
+          fi
+          . venv/bin/activate
+          pip install -r requirements.txt
+
+      - name: Write service account key
+        run: |
+          echo "$GOOGLE_SERVICE_ACCOUNT_JSON" > service-account.json
+          export GOOGLE_SERVICE_ACCOUNT_JSON=service-account.json
+
+      - name: Run scraper
+        if: ${{ inputs.skip_scrape != true }}
+        run: |
+          . venv/bin/activate
+          export GOOGLE_SERVICE_ACCOUNT_JSON=service-account.json
+          python scripts/run_scraper.py
+
+      - name: Run normalizer
+        run: |
+          . venv/bin/activate
+          export GOOGLE_SERVICE_ACCOUNT_JSON=service-account.json
+          python scripts/run_normalizer.py
+
+      - name: Generate AI normalization prompts
+        if: ${{ inputs.process_ai != false }}
+        run: |
+          . venv/bin/activate
+          export GOOGLE_SERVICE_ACCOUNT_JSON=service-account.json
+          rm -f /tmp/ai_normalize_*.json /tmp/ai_normalize_result_*.json
+          python scripts/ai_normalize.py || true
+
+      - name: Process prompts with opencode
+        if: ${{ inputs.process_ai != false }}
+        run: |
+          set -e
+          . venv/bin/activate
+          export GOOGLE_SERVICE_ACCOUNT_JSON=service-account.json
+          # Process each prompt if opencode is available
+          if command -v opencode >/dev/null 2>&1; then
+            for prompt_file in /tmp/ai_normalize_*.json; do
+              [ -e "$prompt_file" ] || continue
+              base=$(basename "$prompt_file" .json)
+              deal_id=$(python3 -c "import json; print(json.load(open('$prompt_file')).get('deal_id',''))")
+              echo "Processing $base (deal: $deal_id)"
+              prompt=$(python3 -c "import json; print(json.load(open('$prompt_file'))['prompt'])")
+              # Run opencode and try to extract JSON result
+              result=$(opencode run --prompt "$prompt" 2>/dev/null || true)
+              # Try to extract JSON block from result
+              echo "$result" > "/tmp/opencode_raw_${base}.txt"
+              python3 << PY
+import json, re, sys
+raw = open('/tmp/opencode_raw_${base}.txt').read()
+# Try to find JSON
+m = re.search(r'\{[\s\S]*\}', raw)
+if m:
+    try:
+        obj = json.loads(m.group(0))
+        if 'canonical_company_name' in obj:
+            obj['deal_id'] = '${deal_id}' if not obj.get('deal_id') else obj['deal_id']
+            with open('/tmp/ai_normalize_result_${base#ai_normalize_}.json','w') as f:
+                json.dump(obj, f, indent=2)
+            print('OK')
+        else:
+            print('NO_CANONICAL')
+    except Exception as e:
+        print('PARSE_FAIL')
+else:
+    print('NO_JSON')
+PY
+            done
+          else
+            echo "opencode not found on runner; skipping AI processing"
+          fi
+
+      - name: Apply AI normalization results
+        if: ${{ inputs.process_ai != false }}
+        run: |
+          . venv/bin/activate
+          export GOOGLE_SERVICE_ACCOUNT_JSON=service-account.json
+          # Copy results to repo root for apply script
+          cp /tmp/ai_normalize_result_*.json . 2>/dev/null || true
+          python scripts/apply_ai_normalization.py || true
+
+      - name: Generate content
+        run: |
+          . venv/bin/activate
+          export GOOGLE_SERVICE_ACCOUNT_JSON=service-account.json
+          python /tmp/gen_news_style.py 2>/dev/null || python scripts/generate_deep_content.py || true
+
+      - name: Commit generated artifacts
+        run: |
+          git config user.name "github-actions[bot]" || true
+          git config user.email "github-actions[bot]@users.noreply.github.com" || true
+          git add -A ai_normalize_result_*.json 2>/dev/null || true
+          if ! git diff --cached --quiet 2>/dev/null; then
+            git commit -m "Pipeline results [skip ci]" || true
+            git push || true
+          fi
+
+      - name: Cleanup
+        if: always()
+        run: |
+          rm -f service-account.json /tmp/ai_normalize_*.json /tmp/ai_normalize_result_*.json /tmp/opencode_raw_*.txt
+          echo "Pipeline completed at $(date -u)"
