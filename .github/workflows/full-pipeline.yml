@@ -86,25 +86,25 @@ jobs:
               # Try to extract JSON block from result
               echo "$result" > "/tmp/opencode_raw_${base}.txt"
               python3 << PY
-import json, re, sys
-raw = open('/tmp/opencode_raw_${base}.txt').read()
-# Try to find JSON
-m = re.search(r'\{[\s\S]*\}', raw)
-if m:
-    try:
-        obj = json.loads(m.group(0))
-        if 'canonical_company_name' in obj:
-            obj['deal_id'] = '${deal_id}' if not obj.get('deal_id') else obj['deal_id']
-            with open('/tmp/ai_normalize_result_${base#ai_normalize_}.json','w') as f:
-                json.dump(obj, f, indent=2)
-            print('OK')
-        else:
-            print('NO_CANONICAL')
-    except Exception as e:
-        print('PARSE_FAIL')
-else:
-    print('NO_JSON')
-PY
+              import json, re, sys
+              raw = open('/tmp/opencode_raw_${base}.txt').read()
+              # Try to find JSON
+              m = re.search(r'\{[\s\S]*\}', raw)
+              if m:
+                  try:
+                      obj = json.loads(m.group(0))
+                      if 'canonical_company_name' in obj:
+                          obj['deal_id'] = '${deal_id}' if not obj.get('deal_id') else obj['deal_id']
+                          with open('/tmp/ai_normalize_result_${base#ai_normalize_}.json','w') as f:
+                              json.dump(obj, f, indent=2)
+                          print('OK')
+                      else:
+                          print('NO_CANONICAL')
+                  except Exception as e:
+                      print('PARSE_FAIL')
+              else:
+                  print('NO_JSON')
+              PY
             done
           else
             echo "opencode not found on runner; skipping AI processing"
