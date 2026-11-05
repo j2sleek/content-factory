@@ -72,7 +72,9 @@ jobs:
           . venv/bin/activate
           export GOOGLE_SERVICE_ACCOUNT_JSON=service-account.json
           # Process each prompt if opencode is available
-          if command -v opencode >/dev/null 2>&1; then
+          export PATH="/root/.opencode/bin:$PATH"
+          OPENCODE_BIN=$(command -v opencode || echo "/root/.opencode/bin/opencode")
+          if [ -x "$OPENCODE_BIN" ] || command -v opencode >/dev/null 2>&1; then
             for prompt_file in /tmp/ai_normalize_*.json; do
               [ -e "$prompt_file" ] || continue
               base=$(basename "$prompt_file" .json)
@@ -80,7 +82,7 @@ jobs:
               echo "Processing $base (deal: $deal_id)"
               prompt=$(python3 -c "import json; print(json.load(open('$prompt_file'))['prompt'])")
               # Run opencode and try to extract JSON result
-              result=$(opencode run --prompt "$prompt" 2>/dev/null || true)
+              result=$("$OPENCODE_BIN" run --prompt "$prompt" 2>/dev/null || true)
               # Try to extract JSON block from result
               echo "$result" > "/tmp/opencode_raw_${base}.txt"
               python3 << PY
