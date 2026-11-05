@@ -52,14 +52,33 @@ class DeepContentGenerator:
         currency = deal.get('Currency','USD')
         round_type = deal.get('Round','')
         countries = deal.get('Countries','')
+        investors = deal.get('Investors','')
         
-        return f"""You are creating viral, engaging content about African startup funding for short-form video (TikTok, YouTube Shorts, Instagram Reels).
+        amt_str = f"{amount} {currency}" if amount else ""
+        if amount and currency == 'USD':
+            try:
+                if float(amount) >= 1000000:
+                    amt_mill = float(amount) / 1000000
+                    if amt_mill >= 1000:
+                        amt_str = f"${amt_mill/1000:.1f} billion"
+                    elif amt_mill == int(amt_mill):
+                        amt_str = f"${int(amt_mill)} million"
+                    else:
+                        amt_str = f"${amt_mill:.1f} million"
+                else:
+                    amt_str = f"${int(amount):,}"
+            except:
+                pass
+        
+        return f"""You are writing a factual, news-style funding announcement transcript in the style of a tech news anchor.
 
 DEAL DATA:
 - Startup: {name}
 - Title: {deal.get('Title')}
-- Amount Raised: {amount} {currency}
+- Amount Raised: {amt_str}
 - Funding Round: {round_type}
+- Valuation: (if mentioned in article, include otherwise omit)
+- Lead Investor / Investors: {investors}
 - Location/Countries: {countries}
 - Source URL: {deal.get('URL')}
 - Source: {deal.get('Source')}
@@ -67,59 +86,47 @@ DEAL DATA:
 FULL ARTICLE CONTEXT:
 {article}
 
-YOUR TASK - Create highly engaging content:
+YOUR TASK - Write a clean, factual transcript matching this style:
 
-## FOR SHORT-FORM (30-60 SECONDS, VERTICAL 9:16)
-
-Create a script optimized for AI/human voiceover with:
-
-1. **HOOK (0-5s)** - Strong hook that creates curiosity
-   Example: "This African startup just raised $X million... here's why it matters"
-
-2. **PROBLEM (5-12s)** - What problem does this solve in Africa?
-   
-3. **SOLUTION (12-20s)** - What does {name} do? Keep simple
-   
-4. **FUNDING NEWS (20-35s)** - The raise details, why investors are betting on them
-   
-5. **IMPACT & CTA (35-55s)** - Why this matters for Africa + "Follow for more African startup funding"
+Examples:
+"{name} has raised {amt_str} in its {round_type} funding round, bringing its valuation to $X billion. The round was led by [Lead Investor], with participation from [Investors], and others. Founded in [Year] by [Founders], {name} is [description of what it does]. [Company] aims to [goal/mission]."
 
 Requirements:
-- Conversational, natural spoken English
-- Use contractions (it's, they're)
-- Write numbers for speech: "$2 million" not "$2M" where natural
-- Short sentences (8-12 words max)
-- Include natural pauses with punctuation
-- Focus on IMPACT, not just the money
-- Make it educational and inspiring
+- Write in third-person, news anchor style - objective and factual
+- Start with: "{name} has raised {amt_str} in its {round_type} funding round" (adjust if no valuation mentioned)
+- If valuation is mentioned, include "bringing its valuation to..."
+- Include investors if available: "The round was led by X, with participation from Y, Z, and others."
+- Include founders and founding year if available: "Founded in YYYY by [names], {name} is..."
+- Describe what the company does concisely
+- End with what the company aims to do or its mission
+- Use natural spoken English, suitable for voiceover
+- Keep it concise - 40-70 seconds max
+- No hooks, no questions, no CTAs like "follow for more"
+- No contractions
+- No casual phrases like "here's why it matters"
+- Only use facts from the article
+- If information is missing (founders, valuation, lead investor), omit that sentence gracefully
 
-## OUTPUT FORMAT (JSON)
+OUTPUT FORMAT (JSON):
 {{
   "deal_id": "{deal.get('ID')}",
   "startup_name": "{name}",
   "short_form": {{
-    "hook": "...",
-    "voiceover_script": "Full script with natural flow...",
-    "caption": "Caption for post",
-    "hashtags": ["#AfricanStartups", "#TechAfrica", "#{name.replace(' ','')}"],
+    "voiceover_script": "Full transcript in news style...",
+    "caption": "Concise caption",
+    "hashtags": ["#AfricanStartups", "#TechAfrica", "#VentureCapital"],
     "visual_cues": [
-      {{"time": "00:00", "action": "Show African map/highlight {countries}", "text": "HOOK TEXT"}},
-      {{"time": "00:05", "action": "Show problem visualization", "text": ""}},
-      {{"time": "00:12", "action": "Show {name} logo/product", "text": ""}},
-      {{"time": "00:20", "action": "Show money/funding graphic", "text": ""}},
-      {{"time": "00:35", "action": "Show impact/solution", "text": "CTA"}}
+      {{"time": "00:00", "action": "Show company logo/name", "text": "{name}"}},
+      {{"time": "00:05", "action": "Show funding amount graphic", "text": "{amt_str}"}},
+      {{"time": "00:15", "action": "Show company/product visual", "text": "What they do"}},
+      {{"time": "00:30", "action": "Show map of {countries}", "text": "African tech"}}
     ],
-    "duration_seconds": 45,
-    "on_screen_text": ["Hook text", "Key point", "CTA"]
-  }},
-  "weekly_roundup_entry": {{
-    "headline": "One line summary for roundup",
-    "summary": "2-3 sentences for roundup context",
-    "why_it_matters": "Impact statement"
+    "duration_seconds": 50,
+    "on_screen_text": ["{name}", "{amt_str}", "{round_type}"]
   }}
 }}
 
-Only use facts from the article. If information isn't available, say so briefly or skip. Make it compelling but accurate.
+Write the transcript now.
 """
     
     def generate_content(self):

@@ -50,3 +50,4 @@ logs/
 test_data/
 *.tmp
 *.bak
+actions-runner/
