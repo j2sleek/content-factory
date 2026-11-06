@@ -20,6 +20,11 @@ Cloud-first, event-driven pipeline to scrape African startup funding news, norma
                                                     [Google Sheets (shorts_scripts, weekly_roundup)]
 ```
 
+## Scheduling
+- **Primary:** `Full Pipeline (Self-Hosted)` runs daily at **06:00 UTC** on the self-hosted runner.
+- **Runner window:** `scripts/runner_scheduler.sh` keeps the runner online **05:30–07:30 UTC** and stops it only after any active job finishes.
+- **Fallback:** `Daily Funding Scrape (Fallback)` is manual-only (`workflow_dispatch`) and runs on GitHub-hosted runners if the self-hosted runner is unavailable.
+
 ## Stages
 1. **Scraper** - RSS-first with BeautifulSoup fallback, runs daily via GitHub Actions cron
 2. **Apps Script Router** - Webhook orchestrator, ensures stage chaining (with direct Sheets fallback)

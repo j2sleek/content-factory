@@ -213,15 +213,44 @@ PYTHONPATH=. SHEET_ID=YOUR_ID GOOGLE_SERVICE_ACCOUNT_JSON=/path/to/key.json pyth
 
 ## Step 5: Enable Daily Automation
 
-The scraper already runs daily at 6:00 AM UTC via the cron schedule in `.github/workflows/scrape-trigger.yml`:
+Daily automation runs through `.github/workflows/full-pipeline.yml` on the self-hosted runner:
+
 ```yaml
-schedule:
-  - cron: '0 6 * * *'
+on:
+  schedule:
+    - cron: '0 6 * * *'   # 06:00 UTC daily
 ```
 
-No action needed - it's already configured. GitHub Actions will run it automatically.
+The fallback workflow `.github/workflows/scrape-trigger.yml` is **manual-only** (`workflow_dispatch`, `ubuntu-latest`) and is used only when the self-hosted runner is unavailable.
 
-To change time, edit the cron expression. Use [crontab.guru](https://crontab.guru) for help.
+### 5.1 Keep the runner online only during the window
+
+GitHub scheduled workflows can be delayed, so the runner should be online before 06:00 UTC and remain online long enough to finish. `scripts/runner_scheduler.sh` starts the runner at **05:30 UTC** and stops it at **07:30 UTC**, waiting for any active job before shutdown.
+
+This host has no working cron/systemd, so the scheduler runs in a persistent tmux session:
+
+```bash
+./scripts/runner_scheduler.sh daemon       # start scheduler in tmux
+./scripts/runner_scheduler.sh status       # show runner/scheduler/window state
+./scripts/runner_scheduler.sh stop-daemon  # graceful scheduler shutdown
+./scripts/runner_scheduler.sh start        # manual override: start runner now
+./scripts/runner_scheduler.sh stop         # manual override: stop runner now (waits for jobs)
+```
+
+Behavior:
+- Starts the runner at 05:30 UTC, 30 minutes before the 06:00 UTC workflow.
+- Restarts the runner if it exits during the window.
+- At 07:30 UTC, stops the runner only after any `Runner.Worker` job has finished.
+- Stops a runner found running outside the window (`ENFORCE_WINDOW=1`).
+- Logs to `logs/runner-scheduler.log` and `logs/runner.log`.
+
+Override the window with environment variables:
+
+```bash
+WINDOW_START=05:30 WINDOW_END=07:30 ./scripts/runner_scheduler.sh daemon
+```
+
+The host local timezone is `America/New_York`, but the scheduler explicitly uses UTC (`TZ=UTC`, `date -u`), matching GitHub Actions cron. If the host or tmux server restarts, rerun `./scripts/runner_scheduler.sh daemon`.
 
 ---
 
@@ -245,6 +274,7 @@ To change time, edit the cron expression. Use [crontab.guru](https://crontab.gur
 - Check `pipeline_state` tab for errors
 - Check GitHub Actions runs (should show daily success)
 - Review `shorts_scripts` for generated content
+- Run `./scripts/runner_scheduler.sh status` to confirm the runner/scheduler state
 
 ### Weekly Checks
 - Review `weekly_roundup` tab
@@ -265,7 +295,9 @@ To change time, edit the cron expression. Use [crontab.guru](https://crontab.gur
 **Files Modified/Created:**
 - `scripts/run_scraper.py` - GitHub Actions scraper runner
 - `scripts/run_normalizer.py` - Production normalizer with Sheets integration
-- `.github/workflows/scrape-trigger.yml` - Updated to run scraper directly
+- `scripts/runner_scheduler.sh` - tmux-based 2-hour runner window scheduler
+- `.github/workflows/full-pipeline.yml` - Daily self-hosted pipeline (06:00 UTC)
+- `.github/workflows/scrape-trigger.yml` - Manual fallback scrape
 - `apps-script/Code.gs` - Fixed setupSheets to use properties
 
 **Test Commands:**
