@@ -163,43 +163,76 @@ def apply_normalization(nr_results):
     print(f"Applied normalization: {updated} updated, {excluded} excluded")
     return updated
 
+def get_existing_script_companies():
+    try:
+        from scripts.pipeline_io import read_sheet
+        rows = read_sheet('shorts_scripts')
+        return {str(r.get('Startup','')).strip().lower() for r in rows if r.get('Startup')}
+    except:
+        return set()
+
 def write_scripts(script_results):
     from scripts.pipeline_io import get_client
     client, sheet_id = get_client()
     ss = client.open_by_key(sheet_id)
+    headers = ['Deal ID', 'Startup', 'Platform', 'Hook', 'Voiceover Script', 
+               'Caption', 'Hashtags', 'Visual Cues', 'On Screen Text', 
+               'Duration', 'Status', 'Generated At']
     try:
         ws = ss.worksheet('shorts_scripts')
-        ss.del_worksheet(ws)
+        existing = ws.get_all_records()
+        existing_companies = {str(r.get('Startup','')).strip().lower() for r in existing if r.get('Startup')}
+        existing_ids = {str(r.get('Deal ID','')).strip() for r in existing if r.get('Deal ID')}
     except:
-        pass
-    ws = ss.add_worksheet('shorts_scripts', 1000, 15)
-    ws.append_row(['Deal ID', 'Startup', 'Platform', 'Hook', 'Voiceover Script', 
-                 'Caption', 'Hashtags', 'Visual Cues', 'On Screen Text', 
-                 'Duration', 'Status', 'Generated At'])
+        ws = ss.add_worksheet('shorts_scripts', 1000, 15)
+        ws.append_row(headers)
+        existing_companies = set()
+        existing_ids = set()
     count = 0
+    seen_companies = set()
     for s in script_results:
         script = s.get('voiceover_script','')
         if not script or len(script) < 50:
             continue
-        name = s.get('canonical_company_name','')
-        if name.lower() in ['normalized', '']:
+        name = str(s.get('canonical_company_name','')).strip()
+        if not name or name.lower() in ['normalized', '']:
             continue
+        key = name.lower()
+        deal_id = str(s.get('id',''))
+        # Skip duplicates (one script per company) and already existing
+        if key in seen_companies or key in existing_companies or deal_id in existing_ids:
+            continue
+        seen_companies.add(key)
         ws.append_row([
-            s.get('id',''), name, 'shorts', '',
+            deal_id, name, 'shorts', '',
             script, s.get('caption',''),
-            ', '.join(s.get('hashtags',[])),
-            json.dumps(s.get('visual_cues',[])),
+            ', '.join(s.get('hashtags',[])) if isinstance(s.get('hashtags'), list) else s.get('hashtags',''),
+            json.dumps(s.get('visual_cues',[]), ensure_ascii=False),
             json.dumps([name, '90s']),
             s.get('estimated_duration_seconds', 90),
             'ready', datetime.now(timezone.utc).isoformat()
         ])
         count += 1
-    print(f"Wrote {count} scripts")
+    print(f"Wrote {count} new scripts (skipped duplicates/existing)")
     return count
+
+def _is_recent(normalized_at, hours=48):
+    if not normalized_at:
+        return False
+    try:
+        # try ISO parse
+        s = str(normalized_at).replace('Z', '+00:00')
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return (datetime.now(timezone.utc) - dt).total_seconds() <= hours * 3600
+    except:
+        return False
 
 def main():
     stage = os.environ.get('PIPELINE_STAGE', 'all')
-    print(f"Opencode pipeline starting (stage={stage}) at {datetime.now(timezone.utc).isoformat()}")
+    only_new = os.environ.get('ONLY_NEW', '1').lower() in ('1','true','yes')  # default: only process new data
+    print(f"Opencode pipeline starting (stage={stage}, only_new={only_new}) at {datetime.now(timezone.utc).isoformat()}")
     print(f"Using opencode: {OPENCODE_BIN}")
     
     if stage in ('all', 'normalize', 'research'):
@@ -213,8 +246,13 @@ def main():
         targets = []
         for d in deals:
             name = str(d.get('Startup Name','')).strip()
-            if not name or name.lower() in ['normalized','one of africa'] or len(name) > 40 or 'shakes up' in name.lower():
-                targets.append(d)
+            needs = (not name or name.lower() in ['normalized','one of africa'] or len(name) > 40 or 'shakes up' in name.lower())
+            if not needs:
+                continue
+            if only_new and not _is_recent(d.get('Normalized At'), hours=72):
+                continue
+            targets.append(d)
+        # If only_new but nothing recent, skip (don't process old backlog)
         print(f"Found {len(targets)} deals needing AI normalization/research")
         if targets:
             nr = stage_normalize_research(targets[:15])  # limit for safety/cost
@@ -226,13 +264,28 @@ def main():
             deals = read_sheet('normalized_deals')
         except:
             deals = []
-        # Only valid deals
+        try:
+            existing_scripts = read_sheet('shorts_scripts')
+            existing_companies = {str(r.get('Startup','')).strip().lower() for r in existing_scripts if r.get('Startup')}
+        except:
+            existing_companies = set()
+        # Only valid deals, deduped by company name, skip companies that already have scripts
         valid = []
+        seen = set()
         for d in deals:
             name = str(d.get('Startup Name','')).strip()
-            if name and name.lower() not in ['normalized','one of africa',''] and d.get('Amount'):
-                valid.append(d)
-        print(f"Found {len(valid)} valid deals for script generation")
+            if not name or name.lower() in ['normalized','one of africa',''] or not d.get('Amount'):
+                continue
+            key = name.lower()
+            if key in seen or key in existing_companies:
+                continue
+            # If only_new, prefer recently normalized deals
+            if only_new and not _is_recent(d.get('Normalized At'), hours=72) and existing_companies:
+                # if we already have scripts in the system, only add recent ones
+                continue
+            seen.add(key)
+            valid.append(d)
+        print(f"Found {len(valid)} new valid deals for script generation (deduped, excluding existing)")
         if valid:
             scripts = stage_generate_scripts(valid[:10])
             write_scripts(scripts)

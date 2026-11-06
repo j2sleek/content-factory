@@ -64,6 +64,7 @@ jobs:
           export GOOGLE_SERVICE_ACCOUNT_JSON=service-account.json
           export PATH="/root/.opencode/bin:$PATH"
           export OPENCODE_BIN=$(command -v opencode || echo "/root/.opencode/bin/opencode")
+          export ONLY_NEW=1
           python scripts/opencode_pipeline.py
 
       - name: Fallback content generation (if AI disabled)
