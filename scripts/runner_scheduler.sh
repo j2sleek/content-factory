@@ -34,7 +34,7 @@ SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 
 RUNNER_DIR="${RUNNER_DIR:-$REPO_ROOT/actions-runner}"
 RUNNER_SESSION="${RUNNER_SESSION:-gh-runner}"
-SCHEDULER_SESSION="${SCHEDULER_SESSION:-gh-runner-scheduler}"
+SCHEDULER_SESSION="${SCHEDULER_SESSION:-gh-scheduler}"
 WINDOW_START="${WINDOW_START:-05:30}"
 WINDOW_END="${WINDOW_END:-07:30}"
 POLL_INTERVAL="${POLL_INTERVAL:-30}"
@@ -63,6 +63,18 @@ now() { date -u +%s; }
 time_today() { date -u -d "today $1" +%s; }
 time_tomorrow() { date -u -d "tomorrow $1" +%s; }
 fmt_ts() { date -u -d "@$1" '+%Y-%m-%d %H:%M:%S UTC'; }
+
+# Exact tmux session checks. Never rely on tmux's name matching, which can
+# surprise us when one session name is a prefix of another.
+session_exists() {
+  tmux list-sessions -F '#{session_name}' 2>/dev/null | grep -Fxq -- "$1"
+}
+
+kill_session() {
+  if session_exists "$1"; then
+    tmux kill-session -t "=$1" 2>/dev/null || true
+  fi
+}
 
 validate_window() {
   local s e
@@ -156,9 +168,9 @@ start_runner() {
     log "runner already running (pid $(runner_pid))"
     return 0
   fi
-  if tmux has-session -t "$RUNNER_SESSION" 2>/dev/null; then
+  if session_exists "$RUNNER_SESSION"; then
     log "removing stale tmux session '$RUNNER_SESSION'"
-    tmux kill-session -t "$RUNNER_SESSION" 2>/dev/null || true
+    kill_session "$RUNNER_SESSION"
   fi
   log "starting runner in tmux session '$RUNNER_SESSION'"
   tmux new-session -d -s "$RUNNER_SESSION" -c "$RUNNER_DIR" "$SELF" run-runner
@@ -175,9 +187,7 @@ start_runner() {
 }
 
 cleanup_session() {
-  if tmux has-session -t "$RUNNER_SESSION" 2>/dev/null; then
-    tmux kill-session -t "$RUNNER_SESSION" 2>/dev/null || true
-  fi
+  kill_session "$RUNNER_SESSION"
 }
 
 stop_runner() {
@@ -296,7 +306,7 @@ scheduler_pids() {
 }
 
 daemon_start() {
-  if tmux has-session -t "$SCHEDULER_SESSION" 2>/dev/null; then
+  if session_exists "$SCHEDULER_SESSION"; then
     log "scheduler is already running in tmux session '$SCHEDULER_SESSION'"
     return 0
   fi
@@ -307,7 +317,7 @@ daemon_start() {
   log "starting scheduler in tmux session '$SCHEDULER_SESSION'"
   tmux new-session -d -s "$SCHEDULER_SESSION" -c "$REPO_ROOT" "$SELF" run
   sleep 2
-  if tmux has-session -t "$SCHEDULER_SESSION" 2>/dev/null; then
+  if session_exists "$SCHEDULER_SESSION"; then
     log "scheduler started"
   else
     log "ERROR: scheduler failed to start (see $SCHEDULER_LOG)"
@@ -320,9 +330,7 @@ daemon_stop() {
   pids="$(scheduler_pids)"
   if [ -z "$pids" ]; then
     log "scheduler is not running"
-    if tmux has-session -t "$SCHEDULER_SESSION" 2>/dev/null; then
-      tmux kill-session -t "$SCHEDULER_SESSION" 2>/dev/null || true
-    fi
+    kill_session "$SCHEDULER_SESSION"
     return 0
   fi
   log "stopping scheduler (pid(s): $(echo $pids | tr '\n' ' '))"
@@ -338,9 +346,7 @@ daemon_stop() {
     fi
     sleep 1
   done
-  if tmux has-session -t "$SCHEDULER_SESSION" 2>/dev/null; then
-    tmux kill-session -t "$SCHEDULER_SESSION" 2>/dev/null || true
-  fi
+  kill_session "$SCHEDULER_SESSION"
   log "scheduler stopped"
 }
 
@@ -368,7 +374,7 @@ status() {
     echo "Runner:    stopped"
   fi
 
-  if tmux has-session -t "$SCHEDULER_SESSION" 2>/dev/null; then
+  if session_exists "$SCHEDULER_SESSION"; then
     echo "Scheduler: running (tmux '$SCHEDULER_SESSION')"
   else
     echo "Scheduler: stopped"
