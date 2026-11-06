@@ -21,7 +21,7 @@ if not os.path.exists(OPENCODE_BIN):
 
 def run_opencode(prompt_text, timeout=600):
     """Run opencode and return raw output."""
-    cmd = [OPENCODE_BIN, 'run', '--auto', '--prompt', prompt_text]
+    cmd = [OPENCODE_BIN, 'run', '--auto', prompt_text]
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
         out = (r.stdout or '') + '\n' + (r.stderr or '')
@@ -67,7 +67,8 @@ def stage_normalize_research(items, batch_size=5):
         else:
             print(f"  -> failed to parse (code {code})")
             # Save for debugging
-            write_json(f'/tmp/opencode_nr_fail_{i}.json', {'out': out[:4000], 'batch_ids': [x.get('ID') or x.get('id') for x in batch]})
+            write_json(f'/tmp/opencode_nr_fail_{i}.json', {'out': out[:12000], 'batch_ids': [x.get('ID') or x.get('id') for x in batch]})
+            with open(f'/tmp/opencode_nr_fail_{i}.txt','w') as f: f.write(out)
     return results
 
 def stage_generate_scripts(deals, batch_size=5):
@@ -87,7 +88,8 @@ def stage_generate_scripts(deals, batch_size=5):
             print(f"  -> got {len(obj['scripts'])} scripts")
         else:
             print(f"  -> failed to parse (code {code})")
-            write_json(f'/tmp/opencode_script_fail_{i}.json', {'out': out[:4000]})
+            write_json(f'/tmp/opencode_script_fail_{i}.json', {'out': out[:12000]})
+            with open(f'/tmp/opencode_script_fail_{i}.txt','w') as f: f.write(out)
     return scripts
 
 def apply_normalization(nr_results):
