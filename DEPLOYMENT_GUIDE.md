@@ -227,30 +227,60 @@ The fallback workflow `.github/workflows/scrape-trigger.yml` is **manual-only** 
 
 GitHub scheduled workflows can be delayed, so the runner should be online before 06:00 UTC and remain online long enough to finish. `scripts/runner_scheduler.sh` starts the runner at **05:30 UTC** and stops it at **07:30 UTC**, waiting for any active job before shutdown.
 
-This host has no working cron/systemd, so the scheduler runs in a persistent tmux session:
+This host is an Ubuntu chroot inside Android/Termux. Termux's cron implementation is **cronie** (`pkg install cronie`), which provides `crond` and `crontab`. Termux does not auto-start `crond`; it must be started manually or supervised by Termux:Boot / termux-services. Native Termux uses cronie's user crontab (`crontab -e`); the root-owned `/etc/cron.d` installer below is for this Ubuntu chroot, which uses the same upstream package via `apt`:
 
 ```bash
-./scripts/runner_scheduler.sh daemon       # start scheduler in tmux
-./scripts/runner_scheduler.sh status       # show runner/scheduler/window state
-./scripts/runner_scheduler.sh stop-daemon  # graceful scheduler shutdown
-./scripts/runner_scheduler.sh start        # manual override: start runner now
-./scripts/runner_scheduler.sh stop         # manual override: stop runner now (waits for jobs)
+apt-get install -y --no-install-recommends cronie
+```
+
+Install the schedule and start the UTC cron daemon:
+
+```bash
+./scripts/runner_scheduler.sh cron-install
+```
+
+`cron-install` stops the legacy tmux scheduler if it is running, writes `/etc/cron.d/content-factory`, and starts `crond` detached with `TZ=UTC`.
+
+Installed entries:
+- **05:30 UTC** - start the runner.
+- **07:30 UTC** - stop the runner only after any `Runner.Worker` job has finished.
+- **Every 5 minutes, 05:00-07:55 UTC** - watchdog: start/restart the runner inside the window, stop it outside the window.
+
+Cron actions are serialized with `flock`, so a long-running stop waits for the active job and later invocations skip instead of racing it.
+
+Useful commands:
+
+```bash
+./scripts/runner_scheduler.sh cron-status   # crond + installed cron entries
+./scripts/runner_scheduler.sh status        # runner, cron, window state
+./scripts/runner_scheduler.sh start         # manual override: start runner now
+./scripts/runner_scheduler.sh stop          # manual override: stop runner now (waits for jobs)
+./scripts/runner_scheduler.sh cron-remove   # remove schedule; stops a running runner
 ```
 
 Behavior:
 - Starts the runner at 05:30 UTC, 30 minutes before the 06:00 UTC workflow.
-- Restarts the runner if it exits during the window.
+- Restarts the runner if it exits during the window (watchdog every 5 minutes).
 - At 07:30 UTC, stops the runner only after any `Runner.Worker` job has finished.
-- Stops a runner found running outside the window (`ENFORCE_WINDOW=1`).
-- Logs to `logs/runner-scheduler.log` and `logs/runner.log`.
+- The watchdog stops a runner found running outside the window while the watchdog is active.
+- Logs to `logs/runner-cron.log`, `logs/runner-scheduler.log`, and `logs/runner.log`.
 
-Override the window with environment variables:
+Override the window and regenerate the cron entries:
 
 ```bash
-WINDOW_START=05:30 WINDOW_END=07:30 ./scripts/runner_scheduler.sh daemon
+WINDOW_START=04:30 WINDOW_END=06:30 ./scripts/runner_scheduler.sh cron-install
 ```
 
-The host local timezone is `America/New_York`, but the scheduler explicitly uses UTC (`TZ=UTC`, `date -u`), matching GitHub Actions cron. If the host or tmux server restarts, rerun `./scripts/runner_scheduler.sh daemon`.
+Cron schedule evaluation uses the daemon's timezone, so `crond` must run with `TZ=UTC`. The installed crontab also sets `TZ=UTC` for job commands (cron job environments do not inherit the daemon's `TZ`). Both are verified by `cron-status` and `TZ=UTC cronnext -a -c`.
+
+The host local timezone is `America/New_York`, but the scheduler explicitly uses UTC (`TZ=UTC`, `date -u`), matching GitHub Actions cron. `crond` survives shell exits here because it is detached with `setsid`, but it does **not** survive a host/chroot restart; rerun `cron-install` after reboot. On native Termux, run cronie's `crond` under Termux:Boot or termux-services.
+
+Legacy fallback if cron is unavailable:
+
+```bash
+./scripts/runner_scheduler.sh daemon       # start persistent tmux loop
+./scripts/runner_scheduler.sh stop-daemon  # graceful shutdown
+```
 
 ---
 
@@ -274,7 +304,8 @@ The host local timezone is `America/New_York`, but the scheduler explicitly uses
 - Check `pipeline_state` tab for errors
 - Check GitHub Actions runs (should show daily success)
 - Review `shorts_scripts` for generated content
-- Run `./scripts/runner_scheduler.sh status` to confirm the runner/scheduler state
+- Run `./scripts/runner_scheduler.sh status` to confirm the runner/cron state
+- Run `./scripts/runner_scheduler.sh cron-status` to confirm the UTC cron schedule is installed
 
 ### Weekly Checks
 - Review `weekly_roundup` tab
@@ -295,7 +326,7 @@ The host local timezone is `America/New_York`, but the scheduler explicitly uses
 **Files Modified/Created:**
 - `scripts/run_scraper.py` - GitHub Actions scraper runner
 - `scripts/run_normalizer.py` - Production normalizer with Sheets integration
-- `scripts/runner_scheduler.sh` - tmux-based 2-hour runner window scheduler
+- `scripts/runner_scheduler.sh` - UTC cron-based 2-hour runner window scheduler (tmux loop fallback)
 - `.github/workflows/full-pipeline.yml` - Daily self-hosted pipeline (06:00 UTC)
 - `.github/workflows/scrape-trigger.yml` - Manual fallback scrape
 - `apps-script/Code.gs` - Fixed setupSheets to use properties
