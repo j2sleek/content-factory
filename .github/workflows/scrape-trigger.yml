@@ -1,8 +1,7 @@
-name: Daily Funding Scrape
+name: Daily Funding Scrape (Fallback)
 
 on:
-  schedule:
-    - cron: '0 6 * * *'  # 6 AM UTC daily
+  # Fallback only: run manually if the self-hosted full pipeline/runner is unavailable
   workflow_dispatch:
 
 jobs:
