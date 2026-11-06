@@ -33,21 +33,53 @@ def run_opencode(prompt_text, timeout=600):
 
 def extract_json(text):
     # Try to find a JSON object/array in output
-    text = text.strip()
-    # Remove markdown fences
-    text = re.sub(r'^```(?:json)?\s*', '', text)
-    text = re.sub(r'\s*```$', '', text)
-    m = re.search(r'(\{[\s\S]*\}|\[[\s\S]*\])', text)
-    if not m:
+    if not text:
         return None
-    try:
-        return json.loads(m.group(1))
-    except:
-        # Try to fix common issues
+    text = text.strip()
+    # Remove common opencode header lines
+    text = re.sub(r'^>.*?\n', '', text)
+    # Remove markdown fences
+    text = re.sub(r'```(?:json)?\s*', '', text)
+    text = re.sub(r'\s*```', '', text)
+    # Find JSON candidates (prefer object with expected keys)
+    candidates = []
+    for m in re.finditer(r'\{', text):
+        start = m.start()
+        # try to parse from this position by finding matching end
+        depth = 0
+        in_str = False
+        esc = False
+        for i in range(start, len(text)):
+            ch = text[i]
+            if in_str:
+                if esc: esc = False
+                elif ch == '\\': esc = True
+                elif ch == '"': in_str = False
+            else:
+                if ch == '"': in_str = True
+                elif ch == '{': depth += 1
+                elif ch == '}':
+                    depth -= 1
+                    if depth == 0:
+                        candidates.append(text[start:i+1])
+                        break
+    for c in candidates:
         try:
-            return json.loads(m.group(1).replace('\n', ' '))
-        except:
-            return None
+            obj = json.loads(c)
+            if isinstance(obj, dict) and ('scripts' in obj or 'results' in obj):
+                return obj
+        except: pass
+    for c in candidates:
+        try:
+            return json.loads(c)
+        except: pass
+    # fallback regex
+    m = re.search(r'(\{[\s\S]*\})', text)
+    if m:
+        try:
+            return json.loads(m.group(1))
+        except: pass
+    return None
 
 def stage_normalize_research(items, batch_size=5):
     prompt_path = os.path.join(os.path.dirname(__file__), '..', 'prompts', 'pipeline', 'normalize_and_research.md')
