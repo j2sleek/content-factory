@@ -22,6 +22,7 @@
 #   ENFORCE_WINDOW=1   stop runner found running outside the window
 #   POLL_INTERVAL=30   seconds between runner health checks during window
 #   BUSY_POLL_INTERVAL=15  seconds between busy checks while waiting to stop
+#   SLEEP_CHUNK=10     max seconds per sleep slice outside the window
 #   RUNNER_SESSION=gh-runner             tmux session for runner
 #   SCHEDULER_SESSION=gh-runner-scheduler tmux session for scheduler
 #   RUNNER_DIR=...      actions-runner directory
@@ -39,6 +40,7 @@ WINDOW_START="${WINDOW_START:-05:30}"
 WINDOW_END="${WINDOW_END:-07:30}"
 POLL_INTERVAL="${POLL_INTERVAL:-30}"
 BUSY_POLL_INTERVAL="${BUSY_POLL_INTERVAL:-15}"
+SLEEP_CHUNK="${SLEEP_CHUNK:-10}"
 ENFORCE_WINDOW="${ENFORCE_WINDOW:-1}"
 LOG_DIR="${LOG_DIR:-$REPO_ROOT/logs}"
 SCHEDULER_LOG="${SCHEDULER_LOG:-$LOG_DIR/runner-scheduler.log}"
@@ -173,7 +175,15 @@ start_runner() {
     kill_session "$RUNNER_SESSION"
   fi
   log "starting runner in tmux session '$RUNNER_SESSION'"
-  tmux new-session -d -s "$RUNNER_SESSION" -c "$RUNNER_DIR" "$SELF" run-runner
+  # tmux panes do not inherit the caller's environment, so pass config explicitly.
+  tmux new-session -d -s "$RUNNER_SESSION" -c "$RUNNER_DIR" \
+    env TZ=UTC \
+        RUNNER_DIR="$RUNNER_DIR" \
+        LOG_DIR="$LOG_DIR" \
+        SCHEDULER_LOG="$SCHEDULER_LOG" \
+        RUNNER_LOG="$RUNNER_LOG" \
+        MAX_LOG_BYTES="$MAX_LOG_BYTES" \
+    "$SELF" run-runner
   local i
   for i in $(seq 1 90); do
     if is_runner_running; then
@@ -244,8 +254,8 @@ sleep_until() {
       continue
     fi
     remain=$((target - t))
-    if [ "$remain" -gt 60 ]; then
-      sleep 60
+    if [ "$remain" -gt "$SLEEP_CHUNK" ]; then
+      sleep "$SLEEP_CHUNK"
     else
       sleep "$remain"
     fi
@@ -315,7 +325,23 @@ daemon_start() {
     return 0
   fi
   log "starting scheduler in tmux session '$SCHEDULER_SESSION'"
-  tmux new-session -d -s "$SCHEDULER_SESSION" -c "$REPO_ROOT" "$SELF" run
+  # tmux panes do not inherit the caller's environment, so pass config explicitly.
+  tmux new-session -d -s "$SCHEDULER_SESSION" -c "$REPO_ROOT" \
+    env TZ=UTC \
+        RUNNER_DIR="$RUNNER_DIR" \
+        RUNNER_SESSION="$RUNNER_SESSION" \
+        SCHEDULER_SESSION="$SCHEDULER_SESSION" \
+        WINDOW_START="$WINDOW_START" \
+        WINDOW_END="$WINDOW_END" \
+        POLL_INTERVAL="$POLL_INTERVAL" \
+        BUSY_POLL_INTERVAL="$BUSY_POLL_INTERVAL" \
+        SLEEP_CHUNK="$SLEEP_CHUNK" \
+        ENFORCE_WINDOW="$ENFORCE_WINDOW" \
+        LOG_DIR="$LOG_DIR" \
+        SCHEDULER_LOG="$SCHEDULER_LOG" \
+        RUNNER_LOG="$RUNNER_LOG" \
+        MAX_LOG_BYTES="$MAX_LOG_BYTES" \
+    "$SELF" run
   sleep 2
   if session_exists "$SCHEDULER_SESSION"; then
     log "scheduler started"
