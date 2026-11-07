@@ -57,8 +57,10 @@ jobs:
           export GOOGLE_SERVICE_ACCOUNT_JSON=service-account.json
           python scripts/run_normalizer.py || true
 
+      # On schedule events, inputs.process_ai is null. Treat that as true so
+      # automated runs always use opencode, not the deterministic fallback.
       - name: Opencode AI pipeline (normalize, deep research, 90s scripts)
-        if: ${{ inputs.process_ai != false }}
+        if: ${{ github.event_name == 'schedule' || inputs.process_ai != false }}
         run: |
           . venv/bin/activate
           export GOOGLE_SERVICE_ACCOUNT_JSON=service-account.json
@@ -68,7 +70,7 @@ jobs:
           python scripts/opencode_pipeline.py
 
       - name: Fallback content generation (if AI disabled)
-        if: ${{ inputs.process_ai == false }}
+        if: ${{ github.event_name != 'schedule' && inputs.process_ai == false }}
         run: |
           . venv/bin/activate
           export GOOGLE_SERVICE_ACCOUNT_JSON=service-account.json

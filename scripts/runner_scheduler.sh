@@ -26,7 +26,7 @@
 #   scripts/runner_scheduler.sh cron-action   # internal: locked start/stop/ensure
 #
 # Config (env vars):
-#   WINDOW_START=05:30  WINDOW_END=07:30   UTC, must be same day, end > start
+#   WINDOW_START=05:00  WINDOW_END=15:00   UTC, must be same day, end > start
 #   ENFORCE_WINDOW=1   stop runner found running outside the window
 #   POLL_INTERVAL=30   seconds between runner health checks during window
 #   BUSY_POLL_INTERVAL=15  seconds between busy checks while waiting to stop
@@ -47,8 +47,8 @@ SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 RUNNER_DIR="${RUNNER_DIR:-$REPO_ROOT/actions-runner}"
 RUNNER_SESSION="${RUNNER_SESSION:-gh-runner}"
 SCHEDULER_SESSION="${SCHEDULER_SESSION:-gh-scheduler}"
-WINDOW_START="${WINDOW_START:-05:30}"
-WINDOW_END="${WINDOW_END:-07:30}"
+WINDOW_START="${WINDOW_START:-05:00}"
+WINDOW_END="${WINDOW_END:-15:00}"
 POLL_INTERVAL="${POLL_INTERVAL:-30}"
 BUSY_POLL_INTERVAL="${BUSY_POLL_INTERVAL:-15}"
 SLEEP_CHUNK="${SLEEP_CHUNK:-10}"
@@ -692,7 +692,7 @@ Commands:
   run           Foreground legacy scheduler loop
   run-runner    Foreground runner (used by start)
 
-Window: ${WINDOW_START}-${WINDOW_END} UTC (default 05:30-07:30 for the 06:00 UTC workflow)
+Window: ${WINDOW_START}-${WINDOW_END} UTC (default 05:00-15:00 for the 06:00 UTC workflow)
 EOF
 }
 

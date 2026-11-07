@@ -265,9 +265,11 @@ on:
 
 The fallback workflow `.github/workflows/scrape-trigger.yml` is **manual-only** (`workflow_dispatch`, `ubuntu-latest`) and is used only when the self-hosted runner is unavailable.
 
+> **Scheduled runs use opencode by default.** On `schedule` events, `inputs.process_ai` is `null`, so the workflow explicitly enables the opencode step for schedules and reserves the deterministic fallback for manual dispatches with `process_ai=false`.
+
 ### 6.1 Keep the runner online only during the window
 
-GitHub scheduled workflows can be delayed, so the runner should be online before 06:00 UTC and remain online long enough to finish. `scripts/runner_scheduler.sh` starts the runner at **05:30 UTC** and stops it at **07:30 UTC**, waiting for any active job before shutdown.
+GitHub scheduled workflows can be delayed. This repository has observed the 06:00 UTC run arriving around **13:00–13:30 UTC**, so the runner stays online long enough to cover that delay. `scripts/runner_scheduler.sh` starts the runner at **05:00 UTC** and stops it at **15:00 UTC**, waiting for any active job before shutdown.
 
 This host is an Ubuntu chroot inside Android/Termux. Termux's cron implementation is **cronie** (`pkg install cronie`), which provides `crond` and `crontab`. Termux does not auto-start `crond`; it must be started manually or supervised by Termux:Boot / termux-services. Native Termux uses cronie's user crontab (`crontab -e`); the root-owned `/etc/cron.d` installer below is for this Ubuntu chroot, which uses the same upstream package via `apt`:
 
@@ -284,9 +286,9 @@ Install the schedule and start the UTC cron daemon:
 `cron-install` stops the legacy tmux scheduler if it is running, writes `/etc/cron.d/content-factory`, and starts `crond` detached with `TZ=UTC`.
 
 Installed entries:
-- **05:30 UTC** - start the runner.
-- **07:30 UTC** - stop the runner only after any `Runner.Worker` job has finished.
-- **Every 5 minutes, 05:00-07:55 UTC** - watchdog: start/restart the runner inside the window, stop it outside the window.
+- **05:00 UTC** - start the runner.
+- **15:00 UTC** - stop the runner only after any `Runner.Worker` job has finished.
+- **Every 5 minutes, 05:00-15:55 UTC** - watchdog: start/restart the runner inside the window, stop it outside the window.
 
 Cron actions are serialized with `flock`, so a long-running stop waits for the active job and later invocations skip instead of racing it.
 
@@ -301,16 +303,16 @@ Useful commands:
 ```
 
 Behavior:
-- Starts the runner at 05:30 UTC, 30 minutes before the 06:00 UTC workflow.
+- Starts the runner at 05:00 UTC, 60 minutes before the 06:00 UTC workflow.
 - Restarts the runner if it exits during the window (watchdog every 5 minutes).
-- At 07:30 UTC, stops the runner only after any `Runner.Worker` job has finished.
+- At 15:00 UTC, stops the runner only after any `Runner.Worker` job has finished.
 - The watchdog stops a runner found running outside the window while the watchdog is active.
 - Logs to `logs/runner-cron.log`, `logs/runner-scheduler.log`, and `logs/runner.log`.
 
 Override the window and regenerate the cron entries:
 
 ```bash
-WINDOW_START=04:30 WINDOW_END=06:30 ./scripts/runner_scheduler.sh cron-install
+WINDOW_START=04:30 WINDOW_END=16:00 ./scripts/runner_scheduler.sh cron-install
 ```
 
 Cron schedule evaluation uses the daemon's timezone, so `crond` must run with `TZ=UTC`. The installed crontab also sets `TZ=UTC` for job commands (cron job environments do not inherit the daemon's `TZ`). Both are verified by `cron-status` and `TZ=UTC cronnext -a -c`.
