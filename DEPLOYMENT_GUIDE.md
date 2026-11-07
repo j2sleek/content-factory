@@ -9,9 +9,10 @@ This guide is for deploying the African Startup Funding Pipeline using **GitHub 
 4. [Step 2: Google Apps Script Router Setup](#step-2-google-apps-script-router-setup)
 5. [Step 3: GitHub Secrets Configuration](#step-3-github-secrets-configuration)
 6. [Step 4: Test the Pipeline](#step-4-test-the-pipeline)
-7. [Step 5: Enable Daily Automation](#step-5-enable-daily-automation)
-8. [Troubleshooting](#troubleshooting)
-9. [Monitoring & Maintenance](#monitoring--maintenance)
+7. [Step 5: Channel metadata and YouTube titles](#step-5-channel-metadata-and-youtube-titles)
+8. [Step 6: Enable Daily Automation](#step-6-enable-daily-automation)
+9. [Troubleshooting](#troubleshooting)
+10. [Monitoring & Maintenance](#monitoring--maintenance)
 
 ---
 
@@ -211,7 +212,48 @@ PYTHONPATH=. SHEET_ID=YOUR_ID GOOGLE_SERVICE_ACCOUNT_JSON=/path/to/key.json pyth
 
 ---
 
-## Step 5: Enable Daily Automation
+## Step 5: Channel metadata and YouTube titles
+
+Channel identity is configured in `config/channel.yaml`. The pipeline reads it for the channel name, tagline, description style, keywords, hashtags, and title limits. To rebrand, edit that file and rerun the pipeline; no prompt edits are required.
+
+### 5.1 Title research
+The AI normalization stage researches and stores these columns in `normalized_deals`:
+- `Company Awareness` (`well_known`, `emerging`, `unknown`) and `Company Awareness Reason`
+- `Lead Investor Notability` (`notable`, `emerging`, `unknown`) and `Lead Investor Notability Reason`
+- `Recommended Title Formula`
+- `Title Research Sources`
+- `Use Of Funds` and the other researched company fields (founders, description, headquarters, website, valuation, total funding)
+
+Existing rows without these columns are handled automatically: the pipeline appends the new headers at the far right and treats missing values as `unknown`.
+
+### 5.2 Title rules
+Titles front-load the company, amount, round, country, or investor. Target 55–70 characters (hard maximum 80), use `$12M`-style numerals, use natural verbs (`Raises`, `Secures`, `Closes`, `Backs`, `Leads`), and avoid clickbait, questions, emojis, hashtags, and keyword stuffing. The formulas are:
+
+| Situation | Formula |
+|-----------|---------|
+| Well-known company | `[Company] Raises $[Amount] [Round] to [Outcome]` |
+| Emerging/unknown company | `[Country] [Sector] Startup [Company] Raises $[Amount] [Round] to [Outcome]` |
+| Notable investor | `[Investor] Leads $[Amount] [Round] in [Company]` |
+| Analysis | `What [Company]'s $[Amount] [Round] Means for [Sector] in [Country]` |
+| Roundup | `This Week in African Startup Funding: $[Amount] Across [N] Deals` |
+
+### 5.3 Channel name checks
+`The Africa Startup Brief` was rejected because Double Feather Partners already publishes a recurring "DFP Africa Startup Brief" covering African startup funding. The selected name is **The Africa Startup Ledger** (`@AfricaStartupLedger`). The config file records the YouTube, X, domain, and trademark checks, the rejected alternatives, and the caveat that this is an availability screen, not legal clearance. Confirm with an IP lawyer before filing.
+
+### 5.4 Sheet columns
+`shorts_scripts` now includes `YouTube Title`, `YouTube Description`, and `Title Formula`. The pipeline adds these columns automatically to an existing sheet and keeps one script per company. It also avoids duplicate titles.
+
+Opencode is the primary generator for research, titles, descriptions, and scripts. Invalid, truncated, or incomplete JSON triggers one corrective retry. Deterministic code only validates, persists, deduplicates, and falls back to `scripts/title_utils.py` when AI output is still missing or hard-invalid.
+
+Run the tests locally:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+---
+
+## Step 6: Enable Daily Automation
 
 Daily automation runs through `.github/workflows/full-pipeline.yml` on the self-hosted runner:
 
@@ -223,7 +265,7 @@ on:
 
 The fallback workflow `.github/workflows/scrape-trigger.yml` is **manual-only** (`workflow_dispatch`, `ubuntu-latest`) and is used only when the self-hosted runner is unavailable.
 
-### 5.1 Keep the runner online only during the window
+### 6.1 Keep the runner online only during the window
 
 GitHub scheduled workflows can be delayed, so the runner should be online before 06:00 UTC and remain online long enough to finish. `scripts/runner_scheduler.sh` starts the runner at **05:30 UTC** and stops it at **07:30 UTC**, waiting for any active job before shutdown.
 
@@ -315,7 +357,7 @@ Legacy fallback if cron is unavailable:
 ### Tips
 - **Proxy not needed**: We tested - RSS scraping works fine from GitHub Actions IPs
 - **Costs**: Everything is free (GitHub Actions 2000 min/month, Google Sheets free, Apps Script free)
-- **Voiceover ready**: All scripts in `shorts_scripts` have `Voiceover Text`, `Duration (sec)`, `Visual Cues` fields
+- **Voiceover ready**: All scripts in `shorts_scripts` have `Voiceover Script`, `Duration`, `Visual Cues`, and `YouTube Title`/`YouTube Description` fields
 - **Idempotency**: Deduplication by ID prevents duplicates
 - **Chaining**: Apps Script ensures each stage triggers only after previous completes
 
@@ -326,6 +368,13 @@ Legacy fallback if cron is unavailable:
 **Files Modified/Created:**
 - `scripts/run_scraper.py` - GitHub Actions scraper runner
 - `scripts/run_normalizer.py` - Production normalizer with Sheets integration
+- `scripts/opencode_pipeline.py` - AI normalization, title research, 90-second script pipeline
+- `scripts/title_utils.py` - Deterministic SEO title/description helpers and validation
+- `config/channel.yaml` - Channel name, handle, tagline, keywords, hashtags, and availability checks
+- `prompts/pipeline/normalize_and_research.md` - Company-awareness and investor-notability research schema
+- `prompts/pipeline/generate_script.md` - SEO title formulas, description rules, and script output schema
+- `tests/test_title_utils.py` - Title formula, length, formatting, and factual-grounding tests
+- `tests/test_opencode_retry.py` - Corrective retry behavior for invalid or incomplete AI JSON
 - `scripts/runner_scheduler.sh` - UTC cron-based 2-hour runner window scheduler (tmux loop fallback)
 - `.github/workflows/full-pipeline.yml` - Daily self-hosted pipeline (06:00 UTC)
 - `.github/workflows/scrape-trigger.yml` - Manual fallback scrape

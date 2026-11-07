@@ -14,6 +14,21 @@ from jinja2 import Template
 # Add parent directory to path
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from scripts.pipeline_io import ensure_columns
+from scripts.title_utils import (
+    build_roundup_description,
+    build_roundup_title,
+    build_seo_title,
+    build_youtube_description,
+    choose_title_formula,
+    load_channel_metadata,
+)
+
+SHORTS_COLUMNS = ['Deal ID', 'Startup', 'Platform', 'Hook', 'Voiceover Script',
+                  'Caption', 'Hashtags', 'Visual Cues', 'On Screen Text',
+                  'Duration', 'Status', 'Generated At', 'YouTube Title',
+                  'YouTube Description', 'Title Formula']
+
 class ContentGenerator:
     def __init__(self):
         self.sheet_id = os.environ.get('SHEET_ID')
@@ -80,11 +95,15 @@ class ContentGenerator:
         # For now, create template structure
         return {
             "deal_id": deal.get('ID'),
+            "startup": deal.get('Startup Name') or deal.get('canonical_company_name') or '',
             "platform": "shorts",
             "hook": f"African startup raises big funding...",
+            "youtube_title": build_seo_title(deal),
+            "youtube_description": build_youtube_description(deal),
+            "title_formula": choose_title_formula(deal),
             "voiceover_script": f"An African startup just secured funding. More details coming soon.",
             "caption": f"Another African startup secures funding. Link in bio for more.",
-            "hashtags": ["#AfricanStartups", "#TechAfrica", "#Funding"],
+            "hashtags": load_channel_metadata().get('hashtags', []),
             "visual_cues": [
                 {"time": "00:00", "cue": f"Show map of {deal.get('Countries', 'Africa')}"},
                 {"time": "00:05", "cue": "Show funding graphic"}
@@ -99,11 +118,12 @@ class ContentGenerator:
             return None
         
         week_start = (datetime.now(timezone.utc) - timedelta(days=7)).strftime('%Y-%m-%d')
+        channel = load_channel_metadata()
         
         return {
             "week_starting": week_start,
-            "title": f"African Startup Funding Roundup - Week of {week_start}",
-            "description": f"This week's top African startup funding deals. {len(deals)} deals covered.",
+            "title": build_roundup_title(deals, channel),
+            "description": build_roundup_description(deals, channel),
             "voiceover_script": f"This week in African startup funding, we saw {len(deals)} notable deals...",
             "timestamps": [
                 {"time": "00:00", "section": "Intro"},
@@ -123,19 +143,27 @@ class ContentGenerator:
             # Write shorts
             if shorts:
                 shorts_sheet = self.spreadsheet.worksheet('shorts_scripts')
+                ensure_columns(shorts_sheet, SHORTS_COLUMNS)
                 for short in shorts:
+                    hashtags = short.get('hashtags', [])
+                    if isinstance(hashtags, list):
+                        hashtags = ', '.join(hashtags)
                     shorts_sheet.append_row([
                         short['deal_id'],
+                        short.get('startup', ''),
                         short['platform'],
                         short['hook'],
                         short['voiceover_script'],
                         short['caption'],
-                        ', '.join(short['hashtags']),
+                        hashtags,
                         json.dumps(short['visual_cues']),
-                        short['voiceover_script'],
+                        json.dumps([short.get('startup', ''), '90s']),
                         short['duration_seconds'],
                         'ready',
-                        short['generated_at']
+                        short['generated_at'],
+                        short.get('youtube_title', ''),
+                        short.get('youtube_description', ''),
+                        short.get('title_formula', ''),
                     ])
             
             # Write roundup

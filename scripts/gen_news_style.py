@@ -5,8 +5,17 @@ Generate news-style funding transcripts (90 seconds, factual)
 import json, gspread, requests
 from oauth2client.service_account import ServiceAccountCredentials
 from bs4 import BeautifulSoup
-import os, re
+import os, sys, re
 from datetime import datetime, timezone
+
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from scripts.pipeline_io import ensure_columns
+from scripts.title_utils import (
+    build_seo_title,
+    build_youtube_description,
+    choose_title_formula,
+    load_channel_metadata,
+)
 
 scope = ['https://spreadsheets.google.com/feeds','https://www.googleapis.com/auth/drive']
 creds = ServiceAccountCredentials.from_json_keyfile_name(os.environ['GOOGLE_SERVICE_ACCOUNT_JSON'], scope)
@@ -45,15 +54,25 @@ for r in recs:
             content = r.get('Summary','')
         good_deals.append({**r, 'article': content})
 
+channel = load_channel_metadata()
+SHORTS_COLUMNS = ['Deal ID', 'Startup', 'Platform', 'Hook', 'Voiceover Script',
+                  'Caption', 'Hashtags', 'Visual Cues', 'On Screen Text',
+                  'Duration', 'Status', 'Generated At', 'YouTube Title',
+                  'YouTube Description', 'Title Formula']
+
 try:
     ws = ss.worksheet('shorts_scripts')
-    ss.del_worksheet(ws)
+    ensure_columns(ws, SHORTS_COLUMNS)
+    existing = ws.get_all_records()
+    existing_companies = {str(r.get('Startup','')).strip().lower() for r in existing if r.get('Startup')}
+    existing_ids = {str(r.get('Deal ID','')).strip() for r in existing if r.get('Deal ID')}
+    existing_titles = {str(r.get('YouTube Title','')).strip().lower() for r in existing if r.get('YouTube Title')}
 except:
-    pass
-ws = ss.add_worksheet('shorts_scripts', 1000, 15)
-ws.append_row(['Deal ID', 'Startup', 'Platform', 'Hook', 'Voiceover Script', 
-             'Caption', 'Hashtags', 'Visual Cues', 'On Screen Text', 
-             'Duration', 'Status', 'Generated At'])
+    ws = ss.add_worksheet('shorts_scripts', 1000, max(len(SHORTS_COLUMNS), 15))
+    ws.append_row(SHORTS_COLUMNS)
+    existing_companies = set()
+    existing_ids = set()
+    existing_titles = set()
 
 def format_amount(amount, currency):
     try:
@@ -111,10 +130,25 @@ for d in good_deals:
     countries = d.get('Countries','')
     investors = d.get('Investors','')
     article = d.get('article','')
-    
+    deal_id = str(d.get('ID','')).strip()
+
+    if name.lower() in existing_companies or deal_id in existing_ids:
+        continue
+
     amt_str = format_amount(amount, currency)
     k = KNOWN.get(name, {})
-    
+
+    title = build_seo_title(d, channel, avoid=existing_titles)
+    if not title:
+        title = f"{name} Raises {amt_str}"
+    if title.lower() in existing_titles:
+        country = countries.split(',')[0].strip()
+        if country and country.lower() not in title.lower():
+            title = f"{title} ({country})"
+    description = build_youtube_description(d, channel)
+    formula = choose_title_formula(d)
+    hashtags = ' '.join(channel.get('hashtags', []))
+
     parts = []
     # Opening
     if round_t and round_t.lower() != 'funding':
@@ -164,7 +198,6 @@ for d in good_deals:
     
     script = ' '.join(parts)
     caption = f"{name} raises {amt_str} in {round_t} funding." if round_t else f"{name} raises {amt_str} in new funding."
-    hashtags = "#AfricanStartups #TechAfrica #VentureCapital #FundingNews #StartupFunding"
     
     visual = json.dumps([
         {"time":"00:00","action":f"Show {name} logo and name","text":name},
@@ -176,7 +209,11 @@ for d in good_deals:
     ])
     on_screen = json.dumps([name, amt_str, f"{round_t} Round" if round_t else "Funding"])
     
-    ws.append_row([d['ID'], name, 'shorts', '', script, caption, hashtags, visual, on_screen, 90, 'ready', datetime.now(timezone.utc).isoformat()])
-    print(f'Generated: {name} ({len(script.split())} words)')
+    ws.append_row([d['ID'], name, 'shorts', '', script, caption, hashtags, visual, on_screen, 90, 'ready', datetime.now(timezone.utc).isoformat(), title, description, formula])
+    existing_companies.add(name.lower())
+    if deal_id:
+        existing_ids.add(deal_id)
+    existing_titles.add(title.lower())
+    print(f'Generated: {name} ({len(script.split())} words) | {title}')
 
 print('Done')

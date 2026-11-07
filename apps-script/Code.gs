@@ -94,7 +94,13 @@ function writeItemsToSheet(ss, stage, items, runId) {
       sheet.appendRow([
         'ID', 'Source', 'Title', 'URL', 'Summary', 'Published At',
         'Amount', 'Currency', 'Amount USD', 'Round', 'Countries', 
-        'Sector', 'Investors', 'Startup Name', 'Status', 'Normalized At', 'Run ID'
+        'Sector', 'Investors', 'Startup Name', 'Status', 'Normalized At', 'Run ID',
+        'Founders', 'Founded Year', 'Description', 'Headquarters', 'Website',
+        'LinkedIn URL', 'Crunchbase URL', 'Lead Investor', 'Valuation',
+        'Total Funding', 'Use Of Funds', 'Company Awareness',
+        'Company Awareness Reason', 'Lead Investor Notability',
+        'Lead Investor Notability Reason', 'Recommended Title Formula',
+        'Title Research Sources', 'Research Sources', 'Confidence'
       ]);
     }
     sheet.getRange(1, 1, 1, sheet.getLastColumn()).setFontWeight('bold');
@@ -148,6 +154,7 @@ function writeItemsToSheet(ss, stage, items, runId) {
         item.round || '',
         item.countries || '',
         item.sector || '',
+        item.investors || '',
         item.startup_name || '',
         item.status || 'normalized',
         item.normalized_at || new Date().toISOString(),
@@ -257,15 +264,23 @@ function setupSheets() {
   if (normalizedSheet.getLastRow() === 0) {
     normalizedSheet.appendRow(['ID', 'Source', 'Title', 'URL', 'Summary', 'Published At',
       'Amount', 'Currency', 'Amount USD', 'Round', 'Countries', 
-      'Sector', 'Investors', 'Startup Name', 'Status', 'Normalized At', 'Run ID']);
-    normalizedSheet.getRange(1, 1, 1, 17).setFontWeight('bold');
+      'Sector', 'Investors', 'Startup Name', 'Status', 'Normalized At', 'Run ID',
+      'Founders', 'Founded Year', 'Description', 'Headquarters', 'Website',
+      'LinkedIn URL', 'Crunchbase URL', 'Lead Investor', 'Valuation',
+      'Total Funding', 'Use Of Funds', 'Company Awareness',
+      'Company Awareness Reason', 'Lead Investor Notability',
+      'Lead Investor Notability Reason', 'Recommended Title Formula',
+      'Title Research Sources', 'Research Sources', 'Confidence']);
+    normalizedSheet.getRange(1, 1, 1, normalizedSheet.getLastColumn()).setFontWeight('bold');
   }
   
   const shortsSheet = ss.getSheetByName('shorts_scripts');
   if (shortsSheet.getLastRow() === 0) {
-    shortsSheet.appendRow(['Deal ID', 'Platform', 'Hook', 'Script', 'Caption', 'Hashtags', 
-      'Visual Cues', 'Voiceover Text', 'Duration (sec)', 'Status', 'Generated At']);
-    shortsSheet.getRange(1, 1, 1, 11).setFontWeight('bold');
+    shortsSheet.appendRow(['Deal ID', 'Startup', 'Platform', 'Hook', 'Voiceover Script',
+      'Caption', 'Hashtags', 'Visual Cues', 'On Screen Text', 'Duration',
+      'Status', 'Generated At', 'YouTube Title', 'YouTube Description',
+      'Title Formula']);
+    shortsSheet.getRange(1, 1, 1, shortsSheet.getLastColumn()).setFontWeight('bold');
   }
   
   const weeklySheet = ss.getSheetByName('weekly_roundup');

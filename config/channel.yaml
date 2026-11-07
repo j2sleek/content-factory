@@ -1,0 +1,152 @@
+# Channel identity and SEO metadata.
+# Change the name here to rebrand the channel; the pipeline reads this file for
+# titles, descriptions, hashtags, and keyword guidance.
+channel:
+  name: "The Africa Startup Ledger"
+  preferred_handle: "@AfricaStartupLedger"
+  handle_candidates:
+    - "@AfricaStartupLedger"
+    - "@TheAfricaStartupLedger"
+  tagline: "90-second funding news from across Africa."
+  description: >
+    The Africa Startup Ledger tracks African startup funding rounds, the founders
+    building high-growth companies, and the investors backing them. Each brief
+    explains who raised, how much, and what the capital means for Africa's tech
+    ecosystem.
+  audience: "Founders, investors, operators, journalists, and anyone following African tech."
+  language: "en"
+  keywords:
+    - "African startups"
+    - "startup funding Africa"
+    - "Africa tech news"
+    - "venture capital Africa"
+    - "seed rounds Africa"
+    - "Series A Africa"
+    - "African founders"
+    - "startup investment Africa"
+  hashtags:
+    - "#AfricanStartups"
+    - "#StartupFunding"
+    - "#AfricaTech"
+    - "#VentureCapital"
+  title:
+    target_min_chars: 55
+    target_max_chars: 70
+    hard_max_chars: 80
+    amount_style: "$12M"
+    preferred_verbs:
+      - "Raises"
+      - "Secures"
+      - "Closes"
+      - "Backs"
+      - "Leads"
+    banned_patterns:
+      - "you won't believe"
+      - "shocking"
+      - "insane"
+      - "game changer"
+      - "must see"
+      - "here's why"
+  availability:
+    checked_at: "2026-11-07"
+    verdict: "clear_with_caveats"
+    summary: >
+      The Africa Startup Ledger has no exact-match YouTube handle, X handle, or
+      .com/.africa/.co/.org/.net/.io domain registration found on 2026-11-07.
+      No exact-match trademark record surfaced in public searches. Direct
+      USPTO, EUIPO, WIPO, and TMview database queries were blocked or require
+      manual/authenticated access, so this is an availability screen, not legal
+      clearance.
+    checks:
+      - platform: "YouTube"
+        value: "@AfricaStartupLedger"
+        status: "available"
+        evidence: >
+          https://www.youtube.com/@AfricaStartupLedger returned HTTP 404 on
+          2026-11-07. Control @mkbhd returned HTTP 200 and a random unused
+          handle returned HTTP 404, confirming the signal.
+      - platform: "YouTube"
+        value: "@TheAfricaStartupLedger"
+        status: "available"
+        evidence: "https://www.youtube.com/@TheAfricaStartupLedger returned HTTP 404 on 2026-11-07."
+      - platform: "X"
+        value: "@AfricaStartupLedger"
+        status: "probably_available"
+        evidence: >
+          https://x.com/AfricaStartupLedger returned HTTP 404 on 2026-11-07.
+          Control @mkbhd returned HTTP 200 and a random unused handle returned
+          HTTP 404. Confirm in-app before claiming the handle.
+      - platform: "X"
+        value: "@TheAfricaStartupLedger"
+        status: "probably_available"
+        evidence: "https://x.com/TheAfricaStartupLedger returned HTTP 404 on 2026-11-07."
+      - platform: "Domain"
+        value: "africastartupledger.com"
+        status: "available"
+        evidence: "RDAP https://rdap.org/domain/africastartupledger.com returned HTTP 404 (not registered) on 2026-11-07."
+      - platform: "Domain"
+        value: "africastartupledger.africa"
+        status: "available"
+        evidence: "RDAP returned HTTP 404 (not registered) on 2026-11-07."
+      - platform: "Domain"
+        value: "africastartupledger.co"
+        status: "available"
+        evidence: "RDAP returned HTTP 404 (not registered) on 2026-11-07."
+      - platform: "Domain"
+        value: "africastartupledger.org"
+        status: "available"
+        evidence: "RDAP returned HTTP 404 (not registered) on 2026-11-07."
+      - platform: "Domain"
+        value: "africastartupledger.net"
+        status: "available"
+        evidence: "RDAP returned HTTP 404 (not registered) on 2026-11-07."
+      - platform: "Domain"
+        value: "africastartupledger.io"
+        status: "available"
+        evidence: "RDAP returned HTTP 404 (not registered) on 2026-11-07."
+      - platform: "Instagram"
+        value: "@AfricaStartupLedger"
+        status: "unverified"
+        evidence: "Instagram returned HTTP 200 for both real and random handles without login; check in-app."
+      - platform: "TikTok"
+        value: "@AfricaStartupLedger"
+        status: "unverified"
+        evidence: "TikTok returned HTTP 200 for both real and random handles without login; check in-app."
+      - platform: "Trademark"
+        jurisdiction: "United States (USPTO)"
+        value: "AFRICA STARTUP LEDGER"
+        status: "no_exact_match_found"
+        evidence: >
+          No exact-match record surfaced in public web searches of USPTO-indexed
+          trademark pages on 2026-11-07. Direct USPTO TSDR/TMsearch API access
+          required an API key or was JavaScript-only.
+      - platform: "Trademark"
+        jurisdiction: "European Union (EUIPO) and WIPO Global Brand Database"
+        value: "AFRICA STARTUP LEDGER"
+        status: "unverified"
+        evidence: >
+          Automated queries to EUIPO/TMview and WIPO were blocked (request
+          rejected) or gated by a CAPTCHA on 2026-11-07. Manual database checks
+          are still required.
+      - platform: "Trademark"
+        jurisdiction: "African regional/national offices (ARIPO, OAPI, Nigeria, Kenya, South Africa)"
+        value: "AFRICA STARTUP LEDGER"
+        status: "unverified"
+        evidence: "No automated public search endpoint available; manual checks are still required."
+    rejected_names:
+      - name: "The Africa Startup Brief"
+        reason: >
+          Prior use in the same niche. Double Feather Partners publishes a
+          recurring "DFP Africa Startup Brief" covering African startup funding,
+          which creates brand-confusion and trademark risk.
+        evidence: "https://doublefeather.com/insight/dfp-africa-startup-brief-may-2025-preliminary-report"
+      - name: "The Africa Startup Wire"
+        reason: >
+          "The Startup Wire" is an existing startup/business news platform in
+          India and other markets. An "Africa Startup Wire" brand could be read
+          as a regional edition of that outlet.
+        evidence: "Public web search on 2026-11-07 found The Startup Wire India (linkedin.com/company/thestartupwirein) and The Startup Wire Global."
+    legal_note: >
+      This is a documented availability screen, not legal advice. Confirm
+      trademark clearance with an intellectual-property lawyer before investing
+      in the brand or filing an application.

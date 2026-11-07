@@ -25,6 +25,26 @@ def read_sheet(name):
     ws = ss.worksheet(name)
     return ws.get_all_records()
 
+def ensure_columns(ws, columns):
+    """Append any missing columns to row 1 and return the current headers.
+
+    Existing data is preserved: new columns are added at the far right so old
+    rows simply read as empty for the new fields.
+    """
+    columns = list(columns)
+    headers = ws.row_values(1)
+    if not headers:
+        ws.append_row(columns)
+        return columns
+    missing = [column for column in columns if column not in headers]
+    if missing:
+        ws.add_cols(len(missing))
+        start = len(headers) + 1
+        for offset, column in enumerate(missing):
+            ws.update_cell(1, start + offset, column)
+        headers = ws.row_values(1)
+    return headers
+
 def append_rows(name, rows, headers=None):
     client, sheet_id = get_client()
     ss = client.open_by_key(sheet_id)

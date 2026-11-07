@@ -13,11 +13,45 @@ import tempfile
 from datetime import datetime, timezone
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from scripts.pipeline_io import read_sheet, get_client, write_json
+from scripts.pipeline_io import read_sheet, get_client, write_json, ensure_columns
+from scripts.title_utils import (
+    TITLE_FORMULAS,
+    build_seo_title,
+    build_youtube_description,
+    choose_title_formula,
+    load_channel_metadata,
+    validate_title,
+)
 
 OPENCODE_BIN = os.environ.get('OPENCODE_BIN') or '/root/.opencode/bin/opencode'
 if not os.path.exists(OPENCODE_BIN):
     OPENCODE_BIN = 'opencode'
+
+SHORTS_COLUMNS = [
+    'Deal ID', 'Startup', 'Platform', 'Hook', 'Voiceover Script',
+    'Caption', 'Hashtags', 'Visual Cues', 'On Screen Text',
+    'Duration', 'Status', 'Generated At', 'YouTube Title',
+    'YouTube Description', 'Title Formula',
+]
+
+NORMALIZED_COLUMNS = [
+    'ID', 'Source', 'Title', 'URL', 'Summary', 'Published At', 'Amount',
+    'Currency', 'Amount USD', 'Round', 'Countries', 'Sector', 'Investors',
+    'Startup Name', 'Status', 'Normalized At', 'Run ID', 'Founders',
+    'Founded Year', 'Description', 'Headquarters', 'Website', 'LinkedIn URL',
+    'Crunchbase URL', 'Lead Investor', 'Valuation', 'Total Funding',
+    'Use Of Funds', 'Company Awareness', 'Company Awareness Reason',
+    'Lead Investor Notability', 'Lead Investor Notability Reason',
+    'Recommended Title Formula', 'Title Research Sources', 'Research Sources',
+    'Confidence',
+]
+
+
+def _join_values(value):
+    if isinstance(value, (list, tuple)):
+        return ', '.join(str(item) for item in value if str(item).strip())
+    return value if value not in (None, '') else ''
+
 
 def run_opencode(prompt_text, timeout=600):
     """Run opencode and return raw output."""
@@ -81,6 +115,72 @@ def extract_json(text):
         except: pass
     return None
 
+def _expected_ids(items):
+    """Return unique non-empty deal/item IDs from a batch."""
+    ids = []
+    for item in items:
+        value = item.get('ID') or item.get('id') or ''
+        value = str(value).strip()
+        if value and value not in ids:
+            ids.append(value)
+    return ids
+
+
+def run_opencode_json(prompt, required_key, expected_ids, timeout, label, debug_path):
+    """Run opencode, validate its JSON, and retry once with a correction.
+
+    Opencode owns the research and wording. This helper only checks that the
+    response is parseable and covers every input ID. A single corrective retry
+    handles truncated, malformed, or incomplete model output without silently
+    falling back to deterministic copy.
+    """
+    attempt_prompt = prompt
+    last_out = ''
+    last_code = 0
+    for attempt in (1, 2):
+        print(f"  {label}: attempt {attempt}/2...")
+        out, code = run_opencode(attempt_prompt, timeout=timeout)
+        last_out = out
+        last_code = code
+        obj = extract_json(out)
+        entries = obj.get(required_key) if isinstance(obj, dict) else None
+        if isinstance(entries, list) and entries:
+            got_ids = {
+                str(entry.get('id') or entry.get('deal_id') or entry.get('ID') or '').strip()
+                for entry in entries
+                if isinstance(entry, dict)
+            }
+            missing = [item_id for item_id in expected_ids if item_id not in got_ids]
+            if not missing:
+                return entries
+            reason = f"missing required IDs: {', '.join(missing[:10])}"
+            # On the retry, keep a partial batch rather than discarding every
+            # valid result. Missing deals will be picked up on the next run.
+            if attempt == 2:
+                print(f"  -> {label}: accepted partial response ({reason})")
+                return entries
+        else:
+            reason = f"missing or empty '{required_key}' array"
+
+        print(f"  -> {label}: invalid response (code {code}): {reason}")
+        if attempt == 1:
+            attempt_prompt = (
+                prompt
+                + "\n\n## CORRECTIVE RETRY\n"
+                + f"Your previous response was rejected: {reason}.\n"
+                + f"Return only valid JSON with a non-empty '{required_key}' array. "
+                + "Include exactly one entry for every input ID. "
+                + "Do not add commentary, markdown fences, or explanations."
+            )
+
+    if debug_path:
+        write_json(debug_path, {'out': last_out[:12000], 'expected_ids': expected_ids})
+        with open(debug_path.replace('.json', '.txt'), 'w') as f:
+            f.write(last_out)
+    print(f"  -> {label}: failed after retry (code {last_code})")
+    return []
+
+
 def stage_normalize_research(items, batch_size=5):
     prompt_path = os.path.join(os.path.dirname(__file__), '..', 'prompts', 'pipeline', 'normalize_and_research.md')
     with open(prompt_path) as f:
@@ -91,37 +191,54 @@ def stage_normalize_research(items, batch_size=5):
         payload = json.dumps({"items": batch}, ensure_ascii=False)
         full_prompt = base_prompt + "\n\n## INPUT ITEMS (JSON)\n" + payload + "\n\nReturn only the JSON output."
         print(f"Normalizing batch {i//batch_size + 1} ({len(batch)} items)...")
-        out, code = run_opencode(full_prompt, timeout=900)
-        obj = extract_json(out)
-        if obj and 'results' in obj:
-            results.extend(obj['results'])
-            print(f"  -> got {len(obj['results'])} results")
-        else:
-            print(f"  -> failed to parse (code {code})")
-            # Save for debugging
-            write_json(f'/tmp/opencode_nr_fail_{i}.json', {'out': out[:12000], 'batch_ids': [x.get('ID') or x.get('id') for x in batch]})
-            with open(f'/tmp/opencode_nr_fail_{i}.txt','w') as f: f.write(out)
+        batch_results = run_opencode_json(
+            full_prompt,
+            required_key='results',
+            expected_ids=_expected_ids(batch),
+            timeout=900,
+            label=f"normalize batch {i//batch_size + 1}",
+            debug_path=f'/tmp/opencode_nr_fail_{i}.json',
+        )
+        if batch_results:
+            results.extend(batch_results)
+            print(f"  -> got {len(batch_results)} results")
     return results
 
 def stage_generate_scripts(deals, batch_size=5):
     prompt_path = os.path.join(os.path.dirname(__file__), '..', 'prompts', 'pipeline', 'generate_script.md')
     with open(prompt_path) as f:
         base_prompt = f.read()
+    channel = load_channel_metadata()
+    channel_prompt = {
+        key: channel.get(key)
+        for key in ('name', 'tagline', 'description', 'keywords', 'hashtags', 'title')
+    }
+    channel_block = "\n\n## CHANNEL METADATA (JSON)\n" + json.dumps(
+        channel_prompt, ensure_ascii=False, indent=2
+    )
     scripts = []
     for i in range(0, len(deals), batch_size):
         batch = deals[i:i+batch_size]
         payload = json.dumps({"deals": batch}, ensure_ascii=False)
-        full_prompt = base_prompt + "\n\n## INPUT DEALS (JSON)\n" + payload + "\n\nReturn only the JSON output."
+        full_prompt = (
+            base_prompt
+            + channel_block
+            + "\n\n## INPUT DEALS (JSON)\n"
+            + payload
+            + "\n\nReturn only the JSON output."
+        )
         print(f"Generating scripts batch {i//batch_size + 1} ({len(batch)} deals)...")
-        out, code = run_opencode(full_prompt, timeout=600)
-        obj = extract_json(out)
-        if obj and 'scripts' in obj:
-            scripts.extend(obj['scripts'])
-            print(f"  -> got {len(obj['scripts'])} scripts")
-        else:
-            print(f"  -> failed to parse (code {code})")
-            write_json(f'/tmp/opencode_script_fail_{i}.json', {'out': out[:12000]})
-            with open(f'/tmp/opencode_script_fail_{i}.txt','w') as f: f.write(out)
+        batch_scripts = run_opencode_json(
+            full_prompt,
+            required_key='scripts',
+            expected_ids=_expected_ids(batch),
+            timeout=600,
+            label=f"script batch {i//batch_size + 1}",
+            debug_path=f'/tmp/opencode_script_fail_{i}.json',
+        )
+        if batch_scripts:
+            scripts.extend(batch_scripts)
+            print(f"  -> got {len(batch_scripts)} scripts")
     return scripts
 
 def apply_normalization(nr_results):
@@ -129,6 +246,7 @@ def apply_normalization(nr_results):
     client, sheet_id = get_client()
     ss = client.open_by_key(sheet_id)
     ws = ss.worksheet('normalized_deals')
+    ensure_columns(ws, NORMALIZED_COLUMNS)
     headers = ws.row_values(1)
     recs = ws.get_all_records()
     # Build index
@@ -149,12 +267,31 @@ def apply_normalization(nr_results):
             continue
         mapping = {
             'Startup Name': r.get('canonical_company_name',''),
-            'Investors': ', '.join(r.get('investors',[])) if isinstance(r.get('investors'), list) else r.get('investors',''),
-            'Countries': ', '.join(r.get('countries_of_operation',[])) if isinstance(r.get('countries_of_operation'), list) else r.get('Countries',''),
+            'Investors': _join_values(r.get('investors',[])),
+            'Countries': _join_values(r.get('countries_of_operation',[])),
             'Sector': r.get('sector',''),
             'Round': r.get('round','') or '',
             'Amount': r.get('amount','') or '',
             'Currency': r.get('currency','') or '',
+            'Founders': _join_values(r.get('founders',[])),
+            'Founded Year': r.get('founded_year','') or '',
+            'Description': r.get('description','') or '',
+            'Headquarters': r.get('headquarters','') or '',
+            'Website': r.get('website','') or '',
+            'LinkedIn URL': r.get('linkedin_url','') or '',
+            'Crunchbase URL': r.get('crunchbase_url','') or '',
+            'Lead Investor': r.get('lead_investor','') or '',
+            'Valuation': r.get('valuation','') or '',
+            'Total Funding': r.get('total_funding','') or '',
+            'Use Of Funds': r.get('use_of_funds','') or '',
+            'Company Awareness': r.get('company_awareness','') or '',
+            'Company Awareness Reason': r.get('company_awareness_reason','') or '',
+            'Lead Investor Notability': r.get('lead_investor_notability','') or '',
+            'Lead Investor Notability Reason': r.get('lead_investor_notability_reason','') or '',
+            'Recommended Title Formula': r.get('recommended_title_formula','') or '',
+            'Title Research Sources': _join_values(r.get('title_research_sources',[])),
+            'Research Sources': _join_values(r.get('sources_used',[])),
+            'Confidence': r.get('confidence','') if r.get('confidence') not in (None, '') else '',
         }
         for col, val in mapping.items():
             if col in headers and val not in [None, '']:
@@ -171,25 +308,37 @@ def get_existing_script_companies():
     except:
         return set()
 
-def write_scripts(script_results):
+def write_scripts(script_results, deals=None):
     from scripts.pipeline_io import get_client
     client, sheet_id = get_client()
     ss = client.open_by_key(sheet_id)
-    headers = ['Deal ID', 'Startup', 'Platform', 'Hook', 'Voiceover Script', 
-               'Caption', 'Hashtags', 'Visual Cues', 'On Screen Text', 
-               'Duration', 'Status', 'Generated At']
+    channel = load_channel_metadata()
+    deals_by_id = {}
+    deals_by_name = {}
+    for deal in deals or []:
+        deal_id = str(deal.get('ID', '')).strip()
+        if deal_id:
+            deals_by_id[deal_id] = deal
+        deal_name = str(deal.get('Startup Name', '')).strip().lower()
+        if deal_name:
+            deals_by_name[deal_name] = deal
+
     try:
         ws = ss.worksheet('shorts_scripts')
+        ensure_columns(ws, SHORTS_COLUMNS)
         existing = ws.get_all_records()
         existing_companies = {str(r.get('Startup','')).strip().lower() for r in existing if r.get('Startup')}
         existing_ids = {str(r.get('Deal ID','')).strip() for r in existing if r.get('Deal ID')}
+        existing_titles = {str(r.get('YouTube Title','')).strip().lower() for r in existing if r.get('YouTube Title')}
     except:
-        ws = ss.add_worksheet('shorts_scripts', 1000, 15)
-        ws.append_row(headers)
+        ws = ss.add_worksheet('shorts_scripts', 1000, max(len(SHORTS_COLUMNS), 15))
+        ws.append_row(SHORTS_COLUMNS)
         existing_companies = set()
         existing_ids = set()
+        existing_titles = set()
     count = 0
     seen_companies = set()
+    seen_titles = set()
     for s in script_results:
         script = s.get('voiceover_script','')
         if not script or len(script) < 50:
@@ -202,15 +351,72 @@ def write_scripts(script_results):
         # Skip duplicates (one script per company) and already existing
         if key in seen_companies or key in existing_companies or deal_id in existing_ids:
             continue
+
+        # Prefer the normalized sheet row for deterministic fallback metadata.
+        deal = deals_by_id.get(deal_id) or deals_by_name.get(key) or {}
+
+        title = str(s.get('youtube_title','') or '').strip()
+        formula = str(s.get('title_formula','') or '').strip()
+        if not title:
+            title = build_seo_title(deal, channel, avoid=existing_titles | seen_titles)
+            if not title:
+                title = f"{name} Funding Round"
+            formula = formula or choose_title_formula(deal)
+        else:
+            issues = validate_title(title, channel)
+            blocking = {
+                'empty', 'too_long', 'clickbait', 'hashtag_in_title',
+                'punctuation_bait', 'all_caps',
+            }
+            if blocking.intersection(issues):
+                rebuilt = build_seo_title(deal, channel, avoid=existing_titles | seen_titles)
+                if rebuilt:
+                    title = rebuilt
+                else:
+                    title = title[:80].rsplit(' ', 1)[0].rstrip(' ,.;:-')
+                formula = choose_title_formula(deal)
+            elif not formula:
+                formula = choose_title_formula(deal)
+        if formula not in TITLE_FORMULAS or formula == 'roundup':
+            formula = choose_title_formula(deal)
+
+        # Never publish duplicate titles. Rebuild with a different candidate,
+        # then add a factual country qualifier as a last resort.
+        if title.lower() in existing_titles or title.lower() in seen_titles:
+            title = build_seo_title(deal, channel, avoid=existing_titles | seen_titles)
+        if title.lower() in existing_titles or title.lower() in seen_titles:
+            country = str(deal.get('Countries','') or '').split(',')[0].strip()
+            if country and country.lower() not in title.lower():
+                title = f"{title} ({country})"
+        if not title:
+            continue
+
+        description = str(s.get('youtube_description','') or '').strip()
+        if not description:
+            description = build_youtube_description(deal, channel)
+        channel_hashtags = ', '.join(channel.get('hashtags', []))
+        if not description:
+            description = f"{name} funding news. {channel.get('tagline', '')}".strip()
+            if channel_hashtags:
+                description = f"{description}\n\n{channel_hashtags}"
+
+        hashtags = s.get('hashtags', [])
+        if isinstance(hashtags, list):
+            hashtags = ', '.join(hashtags)
+        if not hashtags:
+            hashtags = channel_hashtags
+
         seen_companies.add(key)
+        seen_titles.add(title.lower())
         ws.append_row([
             deal_id, name, 'shorts', '',
             script, s.get('caption',''),
-            ', '.join(s.get('hashtags',[])) if isinstance(s.get('hashtags'), list) else s.get('hashtags',''),
+            hashtags,
             json.dumps(s.get('visual_cues',[]), ensure_ascii=False),
             json.dumps([name, '90s']),
             s.get('estimated_duration_seconds', 90),
-            'ready', datetime.now(timezone.utc).isoformat()
+            'ready', datetime.now(timezone.utc).isoformat(),
+            title, description, formula,
         ])
         count += 1
     print(f"Wrote {count} new scripts (skipped duplicates/existing)")
@@ -242,12 +448,28 @@ def main():
         except Exception as e:
             print(f"Error reading normalized_deals: {e}")
             deals = []
-        # Focus on deals with bad names or missing key info
+        # Focus on deals that need normalization or title research. A good
+        # company name is not enough: every new deal also needs awareness and
+        # investor-notability research before a title can be written.
+        try:
+            existing_scripts = read_sheet('shorts_scripts')
+            scripted_companies = {
+                str(r.get('Startup', '')).strip().lower()
+                for r in existing_scripts if r.get('Startup')
+            }
+        except Exception:
+            scripted_companies = set()
         targets = []
         for d in deals:
             name = str(d.get('Startup Name','')).strip()
-            needs = (not name or name.lower() in ['normalized','one of africa'] or len(name) > 40 or 'shakes up' in name.lower())
-            if not needs:
+            needs_name = (not name or name.lower() in ['normalized','one of africa'] or len(name) > 40 or 'shakes up' in name.lower())
+            has_title_research = bool(
+                str(d.get('Company Awareness','')).strip()
+                and str(d.get('Recommended Title Formula','')).strip()
+            )
+            if not needs_name and has_title_research:
+                continue
+            if name and name.lower() in scripted_companies:
                 continue
             if only_new and not _is_recent(d.get('Normalized At'), hours=72):
                 continue
@@ -288,7 +510,7 @@ def main():
         print(f"Found {len(valid)} new valid deals for script generation (deduped, excluding existing)")
         if valid:
             scripts = stage_generate_scripts(valid[:10])
-            write_scripts(scripts)
+            write_scripts(scripts, valid)
             write_json('/tmp/pipeline_script_results.json', scripts)
     
     print("Done.")

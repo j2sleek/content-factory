@@ -138,9 +138,10 @@ Write the transcript now.
             self.spreadsheet.worksheet('shorts_scripts')
         except:
             w = self.spreadsheet.add_worksheet('shorts_scripts', 1000, 15)
-            w.append_row(['Deal ID', 'Startup', 'Platform', 'Hook', 'Voiceover Script', 
-                         'Caption', 'Hashtags', 'Visual Cues', 'On Screen Text', 
-                         'Duration', 'Status', 'Generated At'])
+            w.append_row(['Deal ID', 'Startup', 'Platform', 'Hook', 'Voiceover Script',
+                         'Caption', 'Hashtags', 'Visual Cues', 'On Screen Text',
+                         'Duration', 'Status', 'Generated At', 'YouTube Title',
+                         'YouTube Description', 'Title Formula'])
         
         for deal in deals[:10]:
             name = deal.get('Startup Name') or 'Startup'

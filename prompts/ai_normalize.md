@@ -27,6 +27,9 @@ You will receive:
 7. **Valuation**: Post-money valuation if reported; otherwise leave empty.
 8. **Total funding**: Total funding to date if verifiable; otherwise leave empty.
 9. **Website / LinkedIn / Crunchbase**: URLs if found.
+10. **Company awareness**: `well_known`, `emerging`, or `unknown`, with a short reason and sources. Do not infer recognition from round size.
+11. **Lead investor notability**: `notable`, `emerging`, or `unknown`, with a short reason and sources.
+12. **Title research**: Recommended title formula and a short `use_of_funds` phrase suitable for a title.
 
 ## Required Output (JSON only)
 ```json
@@ -52,6 +55,13 @@ You will receive:
   "investors": ["..."],
   "valuation": "...",
   "total_funding": "...",
+  "use_of_funds": "",
+  "company_awareness": "well_known|emerging|unknown",
+  "company_awareness_reason": "",
+  "lead_investor_notability": "notable|emerging|unknown",
+  "lead_investor_notability_reason": "",
+  "recommended_title_formula": "well_known_company|emerging_company|notable_investor|analysis|roundup",
+  "title_research_sources": [],
   "reasoning": "Brief explanation of sources used and any normalization decisions"
 }
 ```

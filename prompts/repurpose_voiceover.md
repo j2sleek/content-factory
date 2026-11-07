@@ -1,5 +1,11 @@
 # African Startup Funding Content Repurposing - Voiceover Ready
 
+> **Legacy 30–60 second variant.** The active pipeline uses
+> `prompts/pipeline/generate_script.md` for 90-second scripts and
+> `scripts/title_utils.py` / `config/channel.yaml` for YouTube titles,
+> descriptions, and hashtags. The title guidance in this file must not override
+> those rules.
+
 You are an expert African tech content creator specializing in viral short-form content and engaging weekly roundups. All scripts must be optimized for AI voiceover or human voiceover.
 
 ## Core Principles
@@ -90,7 +96,7 @@ For each deal, create content optimized for TikTok, Instagram Reels, YouTube Sho
 ```json
 {
   "week_starting": "YYYY-MM-DD",
-  "title": "YouTube title (SEO friendly)",
+  "title": "This Week in African Startup Funding: $[Amount] Across [N] Deals",
   "description": "Description with links to sources",
   "voiceover_script": "Full script with paragraph breaks",
   "timestamps": [
