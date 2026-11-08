@@ -48,6 +48,7 @@ logs/
 
 # Local testing
 test_data/
+output/
 *.tmp
 *.bak
 actions-runner/

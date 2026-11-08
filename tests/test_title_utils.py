@@ -26,6 +26,9 @@ class TitleUtilsTests(unittest.TestCase):
         self.assertEqual(self.channel["name"], "The Africa Startup Ledger")
         self.assertIn("#AfricanStartups", self.channel["hashtags"])
         self.assertEqual(self.channel["title"]["target_max_chars"], 70)
+        self.assertEqual(self.channel["brand"]["colors"]["gold"], "#E8B44A")
+        self.assertIn("end-card-3840x2160.png", self.channel["brand"]["assets"]["end_card_4k"])
+        self.assertTrue(self.channel["brand"]["music_theme"].endswith(".mp3"))
 
     def test_amount_formatting(self):
         self.assertEqual(format_amount_short("12000000", "USD"), "$12M")

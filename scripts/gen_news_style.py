@@ -58,7 +58,8 @@ channel = load_channel_metadata()
 SHORTS_COLUMNS = ['Deal ID', 'Startup', 'Platform', 'Hook', 'Voiceover Script',
                   'Caption', 'Hashtags', 'Visual Cues', 'On Screen Text',
                   'Duration', 'Status', 'Generated At', 'YouTube Title',
-                  'YouTube Description', 'Title Formula']
+                  'YouTube Description', 'Title Formula',
+                  'Audio Path', 'Audio Status', 'Audio Generated At']
 
 try:
     ws = ss.worksheet('shorts_scripts')

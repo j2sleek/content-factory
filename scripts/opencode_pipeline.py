@@ -32,6 +32,7 @@ SHORTS_COLUMNS = [
     'Caption', 'Hashtags', 'Visual Cues', 'On Screen Text',
     'Duration', 'Status', 'Generated At', 'YouTube Title',
     'YouTube Description', 'Title Formula',
+    'Audio Path', 'Audio Status', 'Audio Generated At',
 ]
 
 NORMALIZED_COLUMNS = [

@@ -1,0 +1,90 @@
+# Voice, music, and mix settings for The Africa Startup Ledger.
+#
+# The text-to-speech and music steps are separate on purpose. ElevenLabs TTS
+# returns a dry voice track; Eleven Music returns a separate instrumental bed.
+# scripts/voiceover.py mixes them with ffmpeg sidechain ducking.
+#
+# Environment overrides:
+#   ELEVENLABS_API_KEY       required for ElevenLabs TTS and Eleven Music
+#   ELEVENLABS_VOICE_ID      overrides voice.voice_id
+#   ELEVENLABS_TTS_MODEL     overrides voice.model_id
+#   ELEVENLABS_MUSIC_PROVIDER  elevenlabs | bundled | none
+#   AUDIO_OUTPUT_DIR         overrides outputs.directory
+
+provider: elevenlabs
+
+voice:
+  # Set this to the voice you want to license for the channel. A blank value is
+  # allowed for --dry-run and --list-voices, but not for a real generation.
+  voice_id: ""
+  model_id: eleven_multilingual_v2
+  # High quality MP3. If the account tier rejects 192 kbps, voiceover.py retries
+  # at 128 kbps automatically.
+  output_format: mp3_44100_192
+  language_code: ""
+  seed: 20261107
+  # "on" lets ElevenLabs normalise numbers and dates before synthesis.
+  apply_text_normalization: on
+  voice_settings:
+    stability: 0.45
+    similarity_boost: 0.80
+    style: 0.0
+    use_speaker_boost: true
+  # Optional ElevenLabs pronunciation dictionary locators. Example:
+  # - pronunciation_dictionary_id: "dict_id"
+  #   version_id: "version_id"
+  pronunciation_dictionary_locators: []
+
+music:
+  # "elevenlabs" uses the paid Music API. "bundled" uses the original theme
+  # committed in assets/audio. "none" produces a voice-only track.
+  provider: elevenlabs
+  model_id: music_v2_5
+  prompt: >
+    Instrumental news bed for a 90-second African startup funding brief.
+    Warm Afrobeat-inspired percussion, restrained marimba and kalimba motif,
+    deep soft bass, modern minimal production. Confident, optimistic, curious,
+    never triumphant or distracting. No vocals, no lyrics, no spoken word.
+    Leave space in the midrange for a narrator. Seamless loop-friendly ending.
+  # The generated bed is sized to the voice length plus the mix tail. The
+  # bundled theme is always used if Eleven Music is unavailable.
+  force_instrumental: true
+  output_format: mp3_44100_192
+  fallback_file: assets/audio/ledger-theme-96s.mp3
+
+mix:
+  sample_rate: 48000
+  channels: 2
+  voice_delay_ms: 600
+  tail_seconds: 2.0
+  voice_gain_db: 0.0
+  music_gain_db: -22.0
+  ducking:
+    threshold: 0.03
+    ratio: 12
+    attack_ms: 80
+    release_ms: 500
+    makeup: 1.0
+  loudness:
+    target_lufs: -16.0
+    true_peak_db: -1.5
+    lra: 11.0
+  fade_in_seconds: 1.5
+  fade_out_seconds: 3.0
+
+outputs:
+  directory: output/audio
+  wav: true
+  mp3: true
+  mp3_bitrate: 320k
+  keep_stems: true
+
+# Optional local/open-source provider. Set provider to "command" and provide a
+# command template if you run Chatterbox, OpenVoice, Zonos, or CosyVoice on a
+# GPU host. See docs/VOICE_AND_MUSIC.md for licensing and hardware notes.
+local:
+  provider: command
+  device: auto
+  reference_audio: ""
+  command: ""
+  timeout_seconds: 600

@@ -27,7 +27,8 @@ from scripts.title_utils import (
 SHORTS_COLUMNS = ['Deal ID', 'Startup', 'Platform', 'Hook', 'Voiceover Script',
                   'Caption', 'Hashtags', 'Visual Cues', 'On Screen Text',
                   'Duration', 'Status', 'Generated At', 'YouTube Title',
-                  'YouTube Description', 'Title Formula']
+                  'YouTube Description', 'Title Formula',
+                  'Audio Path', 'Audio Status', 'Audio Generated At']
 
 class ContentGenerator:
     def __init__(self):

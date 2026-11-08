@@ -1,0 +1,6 @@
+# Optional audio-authoring dependencies.
+#
+# The generated theme is committed under assets/audio, so normal pipeline runs do
+# not need these packages. Install this file only if you want to regenerate the
+# music bed with scripts/make_brand_music.py.
+numpy==2.3.5

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">The Africa Startup Ledger mark, transparent</title>
+  <desc id="desc">A gold and ivory letter A built from ledger strokes, with no background tile.</desc>
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F3CE74"/>
+      <stop offset="0.5" stop-color="#E8B44A"/>
+      <stop offset="1" stop-color="#C88D2F"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="512" cy="512" r="388" fill="none" stroke="#E8B44A" stroke-opacity="0.18" stroke-width="10"/>
+  <path d="M330 704 L512 300" fill="none" stroke="url(#gold)" stroke-width="68" stroke-linecap="round"/>
+  <path d="M694 704 L512 300" fill="none" stroke="#F6EEDC" stroke-width="68" stroke-linecap="round"/>
+  <path d="M414 552 L610 552" fill="none" stroke="#1C9C8F" stroke-width="50" stroke-linecap="round"/>
+  <circle cx="512" cy="300" r="28" fill="#E8B44A"/>
+  <path d="M300 766 L724 766" fill="none" stroke="#F6EEDC" stroke-opacity="0.26" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="300" cy="766" r="9" fill="#1C9C8F"/>
+  <circle cx="724" cy="766" r="9" fill="#E8B44A"/>
+</svg>

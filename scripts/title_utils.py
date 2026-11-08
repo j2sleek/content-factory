@@ -43,6 +43,29 @@ DEFAULT_CHANNEL: Dict[str, Any] = {
         "#AfricaTech",
         "#VentureCapital",
     ],
+    "brand": {
+        "short_name": "ASL",
+        "colors": {
+            "ink": "#071A2B",
+            "gold": "#E8B44A",
+            "ivory": "#F6EEDC",
+            "teal": "#1C9C8F",
+        },
+        "assets": {
+            "logo_mark_svg": "assets/brand/logo-mark.svg",
+            "logo_mark_transparent_svg": "assets/brand/logo-mark-transparent.svg",
+            "logo_mark_mono_ink_svg": "assets/brand/logo-mark-mono-ink.svg",
+            "logo_mark_mono_ivory_svg": "assets/brand/logo-mark-mono-ivory.svg",
+            "logo_horizontal_svg": "assets/brand/logo-horizontal.svg",
+            "logo_stacked_svg": "assets/brand/logo-stacked.svg",
+            "logo_mark_png": "assets/brand/logo-mark-1024.png",
+            "logo_horizontal_png": "assets/brand/logo-horizontal-4096.png",
+            "logo_stacked_png": "assets/brand/logo-stacked-2048.png",
+            "end_card_1080p": "assets/brand/end-card-1920x1080.png",
+            "end_card_4k": "assets/brand/end-card-3840x2160.png",
+        },
+        "music_theme": "assets/audio/ledger-theme-96s.mp3",
+    },
     "title": {
         "target_min_chars": 55,
         "target_max_chars": 70,
@@ -112,6 +135,19 @@ def load_channel_metadata(path: Optional[str] = None) -> Dict[str, Any]:
     title_defaults = dict(DEFAULT_CHANNEL["title"])
     title_defaults.update(channel.get("title") or {})
     channel["title"] = title_defaults
+
+    # Merge nested brand maps so adding one color or asset does not erase the
+    # rest of the defaults.
+    brand_defaults = dict(DEFAULT_CHANNEL["brand"])
+    configured_brand = channel.get("brand") or {}
+    if isinstance(configured_brand, dict):
+        brand_defaults.update(configured_brand)
+        for key in ("colors", "assets"):
+            merged = dict(DEFAULT_CHANNEL["brand"].get(key) or {})
+            merged.update(configured_brand.get(key) or {})
+            brand_defaults[key] = merged
+    channel["brand"] = brand_defaults
+
     channel.setdefault("hashtags", [])
     channel.setdefault("keywords", [])
     return channel

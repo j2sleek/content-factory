@@ -67,6 +67,19 @@ If the required fact for a formula is missing, fall back to the next formula tha
 - Write numbers naturally for speech ("$3.8 million", "Series A").
 - Return **only valid JSON**.
 
+## ElevenLabs-ready narration rules
+The `voiceover_script` field is sent directly to ElevenLabs text-to-speech. Write it as clean, spoken prose, not as a production script.
+
+- **Plain text only.** No Markdown, headings, bullet points, emojis, hashtags, URLs, speaker labels, or bracketed stage directions such as `[pause]`, `[music]`, or `(excited)`.
+- **No SSML or audio tags.** Use punctuation for pacing: commas for short pauses, periods for full stops, and occasional em dashes only when they read naturally aloud.
+- **One fact per sentence.** Keep most sentences under 22 words. Split long clauses instead of stacking them.
+- **Say symbols out loud.** Write "12 million dollars", not "$12M"; "Kenyan shillings", not "KSh"; "percent", not "%"; "and", not "&".
+- **Keep names pronounceable.** Use the company's standard written name. Do not add phonetic respellings or pronunciation notes to the script; those belong in an ElevenLabs pronunciation dictionary.
+- **No visual references.** Do not say "as you can see", "this chart", "the logo", or refer to on-screen text. The voiceover must stand alone.
+- **No calls to action.** The closing line should be a factual sentence, not "subscribe", "follow", or "link in the description".
+- **Target 200–230 words.** At a natural news pace that is roughly 85–95 seconds. Do not pad with filler to hit the count.
+- The `visual_cues` field is separate and may contain production notes; never copy them into `voiceover_script`.
+
 ## Output
 ```json
 {

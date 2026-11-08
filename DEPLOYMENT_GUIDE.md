@@ -36,6 +36,8 @@ Go to: `https://github.com/j2sleek/content-factory/settings/secrets/actions`
 | `APPS_SCRIPT_ROUTER_URL` | Step 2.7 | Apps Script Web App URL (ends with `/exec`) |
 | `SHEET_ID` | Step 1.3 | Google Sheet ID from URL |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Step 1.6 | Entire contents of service account JSON file |
+| `ELEVENLABS_API_KEY` | [elevenlabs.io](https://elevenlabs.io) | Optional: voiceover and music generation. |
+| `ELEVENLABS_VOICE_ID` | ElevenLabs voice page | Optional: the licensed channel voice ID. |
 
 ### GitHub Variables (Optional)
 Go to: `https://github.com/j2sleek/content-factory/settings/variables/actions`
@@ -241,7 +243,7 @@ Titles front-load the company, amount, round, country, or investor. Target 55–
 `The Africa Startup Brief` was rejected because Double Feather Partners already publishes a recurring "DFP Africa Startup Brief" covering African startup funding. The selected name is **The Africa Startup Ledger** (`@AfricaStartupLedger`). The config file records the YouTube, X, domain, and trademark checks, the rejected alternatives, and the caveat that this is an availability screen, not legal clearance. Confirm with an IP lawyer before filing.
 
 ### 5.4 Sheet columns
-`shorts_scripts` now includes `YouTube Title`, `YouTube Description`, and `Title Formula`. The pipeline adds these columns automatically to an existing sheet and keeps one script per company. It also avoids duplicate titles.
+`shorts_scripts` now includes `YouTube Title`, `YouTube Description`, `Title Formula`, `Audio Path`, `Audio Status`, and `Audio Generated At`. The pipeline adds these columns automatically to an existing sheet and keeps one script per company. It also avoids duplicate titles.
 
 Opencode is the primary generator for research, titles, descriptions, and scripts. Invalid, truncated, or incomplete JSON triggers one corrective retry. Deterministic code only validates, persists, deduplicates, and falls back to `scripts/title_utils.py` when AI output is still missing or hard-invalid.
 
@@ -250,6 +252,23 @@ Run the tests locally:
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+### 5.5 Voiceover, music, and brand assets
+
+The audio step is separate from the script pipeline. `scripts/voiceover.py` cleans the script for speech, calls ElevenLabs TTS, gets an instrumental bed from Eleven Music (or the bundled original theme), mixes the two with ffmpeg sidechain ducking, and writes 48 kHz/24-bit WAV plus 320 kbps MP3, stems, and metadata.
+
+ElevenLabs TTS does not attach music to a voice generation. The TTS audio-effects feature can add a noise bed, not a music composition. Music is always a separate track.
+
+```bash
+python3 scripts/voiceover.py --check
+python3 scripts/voiceover.py --from-sheet --limit 1
+python3 scripts/voiceover.py --from-sheet --limit 3 --only-missing --update-sheet
+python3 scripts/voiceover.py --text-file /tmp/script.txt --name sample --music-provider bundled
+```
+
+Add `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` to GitHub Secrets to enable the optional workflow audio step. The step is skipped when either secret is absent, and finished audio is uploaded as a workflow artifact rather than committed. See [`docs/VOICE_AND_MUSIC.md`](VOICE_AND_MUSIC.md) for setup, music options, open-source cloning licences, and the brand asset inventory.
+
+Brand files are in `assets/brand/` (SVG masters, 1024/2048/4096 px marks, horizontal/stacked lockups, 1080p/4K end cards). The original 96-second theme is in `assets/audio/`.
 
 ---
 
@@ -372,10 +391,19 @@ Legacy fallback if cron is unavailable:
 - `scripts/run_normalizer.py` - Production normalizer with Sheets integration
 - `scripts/opencode_pipeline.py` - AI normalization, title research, 90-second script pipeline
 - `scripts/title_utils.py` - Deterministic SEO title/description helpers and validation
-- `config/channel.yaml` - Channel name, handle, tagline, keywords, hashtags, and availability checks
+- `scripts/tts_text.py` - Deterministic speech normalization and chunking
+- `scripts/voiceover.py` - ElevenLabs TTS + Eleven Music/bundled theme + ffmpeg mix
+- `scripts/make_brand_music.py` - Original 96-second instrumental theme generator
+- `config/audio.yaml` - Voice, music, ducking, loudness, and output settings
+- `assets/brand/` - SVG/PNG marks, lockups, and 1080p/4K end cards
+- `assets/audio/` - Original theme WAV/MP3 and preview
+- `docs/VOICE_AND_MUSIC.md` - Audio setup, music workflow, licensing, and open-source comparison
+- `config/channel.yaml` - Channel name, handle, tagline, keywords, hashtags, brand, and availability checks
 - `prompts/pipeline/normalize_and_research.md` - Company-awareness and investor-notability research schema
 - `prompts/pipeline/generate_script.md` - SEO title formulas, description rules, and script output schema
 - `tests/test_title_utils.py` - Title formula, length, formatting, and factual-grounding tests
+- `tests/test_tts_text.py` - Currency expansion, markup cleanup, and chunking tests
+- `tests/test_voiceover.py` - Config/URL tests plus a local audio-mix integration test
 - `tests/test_opencode_retry.py` - Corrective retry behavior for invalid or incomplete AI JSON
 - `scripts/runner_scheduler.sh` - UTC cron-based 2-hour runner window scheduler (tmux loop fallback)
 - `.github/workflows/full-pipeline.yml` - Daily self-hosted pipeline (06:00 UTC)

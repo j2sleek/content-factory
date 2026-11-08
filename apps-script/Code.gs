@@ -279,7 +279,7 @@ function setupSheets() {
     shortsSheet.appendRow(['Deal ID', 'Startup', 'Platform', 'Hook', 'Voiceover Script',
       'Caption', 'Hashtags', 'Visual Cues', 'On Screen Text', 'Duration',
       'Status', 'Generated At', 'YouTube Title', 'YouTube Description',
-      'Title Formula']);
+      'Title Formula', 'Audio Path', 'Audio Status', 'Audio Generated At']);
     shortsSheet.getRange(1, 1, 1, shortsSheet.getLastColumn()).setFontWeight('bold');
   }
   
