@@ -100,7 +100,7 @@ The correct workflow is:
 ### 4.1 API key and voice
 
 1. Create an ElevenLabs account and an API key.
-2. Pick a voice in the Voice Library or clone a voice you have explicit rights to use.
+2. Pick a voice in the Voice Library, clone a voice you have explicit rights to use, or create a new synthetic voice with [Voice Design](VOICE_DESIGN_PROMPT.md).
 3. Copy the voice ID. It is the long identifier in the voice URL, not the display name.
 4. Set the values in the environment or in `config/audio.yaml`:
 
@@ -112,6 +112,8 @@ voice:
 ```
 
 `ELEVENLABS_VOICE_ID` overrides the YAML. Never commit the API key.
+
+If you do not have a licensed voice yet, use the tuned [Voice Design prompt](VOICE_DESIGN_PROMPT.md). It creates a new synthetic narrator without cloning a real person and returns a normal voice ID for this pipeline.
 
 ### 4.2 Models and formats
 
@@ -269,11 +271,12 @@ ElevenLabs remains the primary provider for quality, speed, and operational simp
 
 ### Recommendation
 
-1. **Production now:** ElevenLabs TTS + bundled theme. This is the committed default and needs no paid Music API.
-2. **Production later:** ElevenLabs TTS + Eleven Music when the plan supports it. Switch `music.provider` to `elevenlabs`.
-3. **Self-hosted quality:** Zonos v0.1 or CosyVoice on a CUDA GPU host. Both are Apache-2.0; test the exact English/African-name pronunciation and measure latency.
-4. **Lightweight CPU fallback:** OpenVoice. Lower quality, but MIT and CPU-capable.
-5. **Avoid for monetized output:** Coqui XTTS-v2 and F5-TTS official weights without a commercial licence.
+1. **Narrator now:** ElevenLabs Voice Design (see [the tuned prompt](VOICE_DESIGN_PROMPT.md)) or a licensed Professional Voice Clone. Voice Design avoids cloning consent and works with this pipeline; PVC is higher quality.
+2. **Production now:** ElevenLabs TTS + bundled theme. This is the committed default and needs no paid Music API.
+3. **Production later:** ElevenLabs TTS + Eleven Music when the plan supports it. Switch `music.provider` to `elevenlabs`.
+4. **Self-hosted quality:** Zonos v0.1 or CosyVoice on a CUDA GPU host. Both are Apache-2.0; test the exact English/African-name pronunciation and measure latency.
+5. **Lightweight CPU fallback:** OpenVoice. Lower quality, but MIT and CPU-capable.
+6. **Avoid for monetized output:** Coqui XTTS-v2 and F5-TTS official weights without a commercial licence.
 
 This host is **ARM64, 8 GB RAM, no NVIDIA GPU, Python 3.14**, and has no PyTorch. Local cloning is not practical here. Run a GPU-oriented model on a separate host and call it through the `local.command` template:
 

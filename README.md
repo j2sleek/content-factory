@@ -96,7 +96,7 @@ gh secret set ELEVENLABS_API_KEY --repo j2sleek/content-factory
 gh secret set ELEVENLABS_VOICE_ID --repo j2sleek/content-factory
 ```
 
-Paste each value when prompted. If GitHub CLI is not installed, use **Settings → Secrets and variables → Actions → New repository secret** in the repository. See [`docs/VOICE_AND_MUSIC.md`](docs/VOICE_AND_MUSIC.md) for the ElevenLabs setup, `channel.yaml` fields, music workflow, open-source cloning comparison and licences, and the full brand asset list.
+Paste each value when prompted. If GitHub CLI is not installed, use **Settings → Secrets and variables → Actions → New repository secret** in the repository. See [`docs/VOICE_AND_MUSIC.md`](docs/VOICE_AND_MUSIC.md) for the ElevenLabs setup, `channel.yaml` fields, music workflow, open-source cloning comparison and licences, and the full brand asset list. If you need to create the narrator itself, start with the [Voice Design prompt](docs/VOICE_DESIGN_PROMPT.md).
 
 ## Quick Start
 See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) for full deployment instructions.
