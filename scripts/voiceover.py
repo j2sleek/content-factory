@@ -79,7 +79,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "pronunciation_dictionary_locators": [],
     },
     "music": {
-        "provider": "elevenlabs",
+        "provider": "bundled",
         "model_id": "music_v2_5",
         "prompt": (
             "Instrumental news bed for a 90-second African startup funding brief. "

@@ -27,7 +27,7 @@ jobs:
       ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
       ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
       ELEVENLABS_TTS_MODEL: ${{ vars.ELEVENLABS_TTS_MODEL }}
-      ELEVENLABS_MUSIC_PROVIDER: ${{ vars.ELEVENLABS_MUSIC_PROVIDER || 'elevenlabs' }}
+      ELEVENLABS_MUSIC_PROVIDER: ${{ vars.ELEVENLABS_MUSIC_PROVIDER || 'bundled' }}
       PYTHONPATH: .
     steps:
       - name: Checkout repo

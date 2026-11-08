@@ -37,6 +37,10 @@ class TTSTextTests(unittest.TestCase):
             prepare_tts_text("The valuation was $1.5 billion."),
             "The valuation was 1.5 billion dollars.",
         )
+        self.assertEqual(
+            prepare_tts_text("It raised usd 4M and R 50M."),
+            "It raised 4 million US dollars and 50 million South African rand.",
+        )
 
     def test_markdown_and_stage_directions_are_removed(self):
         text = "**Kenya** fintech raised $12M. (pause) [music] #AfricaTech"

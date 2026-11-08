@@ -51,6 +51,20 @@ class VoiceoverConfigTests(unittest.TestCase):
         self.assertEqual(config["voice"]["model_id"], "eleven_v4")
         self.assertEqual(config["music"]["provider"], "bundled")
 
+    def test_committed_config_defaults_to_bundled_music(self):
+        with mock.patch.dict(
+            os.environ,
+            {"ELEVENLABS_MUSIC_PROVIDER": ""},
+            clear=False,
+        ):
+            config = load_config()
+        self.assertEqual(config["music"]["provider"], "bundled")
+        theme = (
+            Path(__file__).resolve().parents[1]
+            / "assets/audio/ledger-theme-96s.mp3"
+        )
+        self.assertTrue(theme.exists())
+
     def test_slug_is_stable(self):
         record = {"name": "M-KOPA", "deal_id": "deal-42", "text": "A script."}
         first = _record_slug(record)

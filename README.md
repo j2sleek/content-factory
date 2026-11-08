@@ -76,20 +76,27 @@ python3 -m unittest discover -s tests -v
 
 The voice/music pipeline is separate from the script pipeline:
 
-1. `scripts/voiceover.py` cleans the script for speech, generates the voice with ElevenLabs TTS, gets an instrumental bed from Eleven Music (or the bundled original theme), and mixes both with ffmpeg sidechain ducking.
+1. `scripts/voiceover.py` cleans the script for speech, generates the voice with ElevenLabs TTS, gets an instrumental bed from the bundled original theme by default (or Eleven Music when enabled), and mixes both with ffmpeg sidechain ducking.
 2. Every finished mix is written as 48 kHz/24-bit WAV plus 320 kbps MP3, with dry voice and music stems and a `metadata.json`.
 3. The logo, horizontal/stacked lockups, transparent marks, and 1080p/4K end cards live in [`assets/brand/`](assets/brand/). The original 96-second theme lives in [`assets/audio/`](assets/audio/).
 
-ElevenLabs TTS cannot attach music to a voice generation. It can add a noise bed, but music is a separate Eleven Music track and must be mixed afterward. The default mix is -16 LUFS / -1.5 dBTP.
+ElevenLabs TTS cannot attach music to a voice generation. It can add a noise bed, but music is a separate track and must be mixed afterward. The default mix is -16 LUFS / -1.5 dBTP. The committed default is `music.provider: bundled`, so every mix has music even without a paid Eleven Music plan; enable Eleven Music later by setting `music.provider: elevenlabs` or the repository variable `ELEVENLABS_MUSIC_PROVIDER=elevenlabs`.
 
 ```bash
 python3 scripts/voiceover.py --check
-python3 scripts/voiceover.py --from-sheet --limit 1
+python3 scripts/voiceover.py --from-sheet --limit 1 --update-sheet
 python3 scripts/voiceover.py --from-sheet --limit 3 --only-missing --update-sheet
 python3 scripts/voiceover.py --text-file /tmp/script.txt --name sample --music-provider bundled
 ```
 
-Set `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` for real generation. See [`docs/VOICE_AND_MUSIC.md`](docs/VOICE_AND_MUSIC.md) for the ElevenLabs setup, `channel.yaml` fields, music workflow, open-source cloning comparison and licences, and the full brand asset list.
+Set `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` for real generation. To add them as repository secrets with GitHub CLI:
+
+```bash
+gh secret set ELEVENLABS_API_KEY --repo j2sleek/content-factory
+gh secret set ELEVENLABS_VOICE_ID --repo j2sleek/content-factory
+```
+
+Paste each value when prompted. If GitHub CLI is not installed, use **Settings → Secrets and variables → Actions → New repository secret** in the repository. See [`docs/VOICE_AND_MUSIC.md`](docs/VOICE_AND_MUSIC.md) for the ElevenLabs setup, `channel.yaml` fields, music workflow, open-source cloning comparison and licences, and the full brand asset list.
 
 ## Quick Start
 See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) for full deployment instructions.

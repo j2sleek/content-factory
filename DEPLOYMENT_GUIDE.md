@@ -28,7 +28,7 @@ Before starting, ensure you have:
 
 ## Environment Variables & Secrets
 
-### GitHub Secrets (Required)
+### GitHub Secrets (Required for the core pipeline)
 Go to: `https://github.com/j2sleek/content-factory/settings/secrets/actions`
 
 | Secret Name | Where to Get | Description |
@@ -36,8 +36,8 @@ Go to: `https://github.com/j2sleek/content-factory/settings/secrets/actions`
 | `APPS_SCRIPT_ROUTER_URL` | Step 2.7 | Apps Script Web App URL (ends with `/exec`) |
 | `SHEET_ID` | Step 1.3 | Google Sheet ID from URL |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Step 1.6 | Entire contents of service account JSON file |
-| `ELEVENLABS_API_KEY` | [elevenlabs.io](https://elevenlabs.io) | Optional: voiceover and music generation. |
-| `ELEVENLABS_VOICE_ID` | ElevenLabs voice page | Optional: the licensed channel voice ID. |
+| `ELEVENLABS_API_KEY` | [elevenlabs.io](https://elevenlabs.io) | Optional: enables voiceover generation. The pipeline runs without it and skips the audio step. |
+| `ELEVENLABS_VOICE_ID` | ElevenLabs voice page | Optional: the licensed channel voice ID. Required with the API key for audio. |
 
 ### GitHub Variables (Optional)
 Go to: `https://github.com/j2sleek/content-factory/settings/variables/actions`
@@ -166,6 +166,16 @@ Click `New repository secret` for each:
 ### 3.2 Verify
 All three secrets should appear in the list (values hidden).
 
+### 3.3 Audio secrets (optional)
+The audio step is skipped until both ElevenLabs values exist. Add them after the core pipeline works:
+
+```bash
+gh secret set ELEVENLABS_API_KEY --repo j2sleek/content-factory
+gh secret set ELEVENLABS_VOICE_ID --repo j2sleek/content-factory
+```
+
+Paste each value when prompted. If GitHub CLI is not installed, use **Settings → Secrets and variables → Actions → New repository secret** in the repository. The committed default is `music.provider: bundled`, so no paid Music API is required. To use Eleven Music later, set the repository variable `ELEVENLABS_MUSIC_PROVIDER=elevenlabs`.
+
 ---
 
 ## Step 4: Test the Pipeline
@@ -255,13 +265,13 @@ python3 -m unittest discover -s tests -v
 
 ### 5.5 Voiceover, music, and brand assets
 
-The audio step is separate from the script pipeline. `scripts/voiceover.py` cleans the script for speech, calls ElevenLabs TTS, gets an instrumental bed from Eleven Music (or the bundled original theme), mixes the two with ffmpeg sidechain ducking, and writes 48 kHz/24-bit WAV plus 320 kbps MP3, stems, and metadata.
+The audio step is separate from the script pipeline. `scripts/voiceover.py` cleans the script for speech, calls ElevenLabs TTS, gets an instrumental bed from the bundled original theme by default (or Eleven Music when enabled), mixes the two with ffmpeg sidechain ducking, and writes 48 kHz/24-bit WAV plus 320 kbps MP3, stems, and metadata.
 
-ElevenLabs TTS does not attach music to a voice generation. The TTS audio-effects feature can add a noise bed, not a music composition. Music is always a separate track.
+ElevenLabs TTS does not attach music to a voice generation. The TTS audio-effects feature can add a noise bed, not a music composition. Music is always a separate track. The committed default is `music.provider: bundled`, so every mix has music without a paid Eleven Music plan.
 
 ```bash
 python3 scripts/voiceover.py --check
-python3 scripts/voiceover.py --from-sheet --limit 1
+python3 scripts/voiceover.py --from-sheet --limit 1 --update-sheet
 python3 scripts/voiceover.py --from-sheet --limit 3 --only-missing --update-sheet
 python3 scripts/voiceover.py --text-file /tmp/script.txt --name sample --music-provider bundled
 ```
@@ -392,7 +402,7 @@ Legacy fallback if cron is unavailable:
 - `scripts/opencode_pipeline.py` - AI normalization, title research, 90-second script pipeline
 - `scripts/title_utils.py` - Deterministic SEO title/description helpers and validation
 - `scripts/tts_text.py` - Deterministic speech normalization and chunking
-- `scripts/voiceover.py` - ElevenLabs TTS + Eleven Music/bundled theme + ffmpeg mix
+- `scripts/voiceover.py` - ElevenLabs TTS + bundled theme (or Eleven Music) + ffmpeg mix
 - `scripts/make_brand_music.py` - Original 96-second instrumental theme generator
 - `config/audio.yaml` - Voice, music, ducking, loudness, and output settings
 - `assets/brand/` - SVG/PNG marks, lockups, and 1080p/4K end cards
