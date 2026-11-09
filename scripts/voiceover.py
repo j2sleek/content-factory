@@ -1039,6 +1039,8 @@ def process_record(record: Dict[str, Any], config: Dict[str, Any], args: argpars
                 "duration_seconds": round(mix_duration, 3),
                 "target_lufs": config["mix"]["loudness"].get("target_lufs"),
                 "sample_rate": config["mix"].get("sample_rate"),
+                "voice_gain_db": config["mix"].get("voice_gain_db"),
+                "music_gain_db": config["mix"].get("music_gain_db"),
             },
             "files": {
                 "script_txt": _display_path(script_txt),

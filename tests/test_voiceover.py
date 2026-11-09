@@ -137,6 +137,7 @@ class VoiceoverIntegrationTests(unittest.TestCase):
             metadata = json.loads((out_dir / "metadata.json").read_text(encoding="utf-8"))
             self.assertEqual(metadata["music"]["provider"], "bundled")
             self.assertEqual(metadata["tts"]["provider"], "local")
+            self.assertEqual(metadata["mix"]["music_gain_db"], -10.0)
             self.assertTrue(metadata["files"]["mix_mp3"])
             self.assertTrue(metadata["files"]["script_txt"])
 
