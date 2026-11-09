@@ -41,7 +41,8 @@ Go to: `https://github.com/j2sleek/content-factory/settings/secrets/actions`
 | `MEGA_EMAIL` | MEGA account | Optional: enables the MEGA audio archive. |
 | `MEGA_PASSWORD` | MEGA account | Optional: MEGA password, obscured at runtime. Use `MEGA_PASSWORD_OBSCURED` instead if preferred. |
 | `MEGA_PASSWORD_OBSCURED` | `rclone obscure -` | Optional alternative to `MEGA_PASSWORD`; takes precedence when both are set. |
-| `MEGA_2FA` | MEGA account | Optional: time-based code for a one-off manual run; not suitable for scheduled uploads. |
+| `MEGA_2FA` | MEGA account | Optional: a current time-based code for a one-off manual run; not suitable for scheduled uploads. |
+| `MEGA_2FA_SECRET` | MEGA authenticator setup | Optional: base32 TOTP secret; the script generates a fresh code per upload. |
 
 ### GitHub Variables (Optional)
 Go to: `https://github.com/j2sleek/content-factory/settings/variables/actions`
@@ -189,7 +190,7 @@ gh secret set MEGA_EMAIL --repo j2sleek/content-factory
 gh secret set MEGA_PASSWORD --repo j2sleek/content-factory
 ```
 
-Optionally set the repository variable `MEGA_REMOTE_PATH` (default `AfricaStartupLedger/audio`). The production layout is `mega:<MEGA_REMOTE_PATH>/<slug>/`. For 2FA accounts, see the important limitation in [`docs/MEGA_UPLOAD.md`](docs/MEGA_UPLOAD.md): rclone is stateless, so a time-based code cannot support unattended scheduled runs.
+Optionally set the repository variable `MEGA_REMOTE_PATH` (default `AfricaStartupLedger/audio`). The production layout is `mega:<MEGA_REMOTE_PATH>/<slug>/`. For 2FA accounts, either use a dedicated account without 2FA or add `MEGA_2FA_SECRET` (base32 TOTP) so the script can generate a fresh code per upload. See [`docs/MEGA_UPLOAD.md`](docs/MEGA_UPLOAD.md).
 
 ---
 

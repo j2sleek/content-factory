@@ -324,7 +324,8 @@ Add these repository secrets:
 | `MEGA_EMAIL` | For MEGA archive | MEGA account email. |
 | `MEGA_PASSWORD` | For MEGA archive | MEGA password; obscured at runtime. |
 | `MEGA_PASSWORD_OBSCURED` | Optional alternative | Pre-obscured password from `rclone obscure`. |
-| `MEGA_2FA` | Optional/manual only | Time-based code; not suitable for scheduled runs. |
+| `MEGA_2FA` | Optional/manual only | A current time-based code; not suitable for scheduled runs. |
+| `MEGA_2FA_SECRET` | Optional automation | Base32 TOTP secret; the script generates a fresh code per upload. |
 
 The workflow exposes the ElevenLabs values as job-level environment variables and only runs the audio step when both are present. It runs `--from-sheet --limit 3 --only-missing --update-sheet`, so the sheet records the audio path/status. Generated audio is uploaded as a workflow artifact; it is not committed to Git. See `.github/workflows/full-pipeline.yml`.
 

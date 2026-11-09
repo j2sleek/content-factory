@@ -19,6 +19,7 @@ jobs:
       MEGA_PASSWORD: ${{ secrets.MEGA_PASSWORD }}
       MEGA_PASSWORD_OBSCURED: ${{ secrets.MEGA_PASSWORD_OBSCURED }}
       MEGA_2FA: ${{ secrets.MEGA_2FA }}
+      MEGA_2FA_SECRET: ${{ secrets.MEGA_2FA_SECRET }}
       MEGA_REMOTE_PATH: ${{ vars.MEGA_REMOTE_PATH }}
       PYTHONPATH: .
     steps:

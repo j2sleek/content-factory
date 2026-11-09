@@ -93,14 +93,25 @@ If the variable is empty, the script uses `AfricaStartupLedger/audio`. The
 
 ### 4. Optional: two-factor authentication
 
-`MEGA_2FA` can be set for a one-off manual run, but it is a **time-based code**.
-rclone logs in for every command and does not keep a session. A scheduled run
-cannot invent a fresh code, so an account with 2FA will fail the daily upload.
+rclone logs in for every command and does not keep a session, so a cached code
+will not work. There are two unattended options:
 
-For unattended runs, use a dedicated MEGA account without 2FA. If the account
-must use 2FA, the alternative is MEGAcmd with a persistent logged-in session;
-that is not wired into this workflow. Do not put a current 2FA code in a
-long-lived GitHub secret and expect it to keep working.
+1. **Recommended:** use a dedicated MEGA account without 2FA. Give it a strong,
+   unique password and store only the archive there.
+2. **TOTP secret:** store the account's base32 authenticator secret as
+   `MEGA_2FA_SECRET`. The upload script generates a fresh six-digit code
+   immediately before the single rclone login. This is the same secret your
+   authenticator app uses, so treat it like a password.
+
+```bash
+gh secret set MEGA_2FA_SECRET --repo j2sleek/content-factory
+```
+
+`MEGA_2FA` remains available for a one-off manual run and takes precedence over
+`MEGA_2FA_SECRET`. Do not put a current code in a long-lived secret and expect
+it to keep working. The runner clock must be NTP-synchronized, because TOTP
+codes depend on the current 30-second window. If the account uses email or SMS
+codes instead of TOTP, use the dedicated-account approach.
 
 ## Test it
 
@@ -146,7 +157,7 @@ variables:
 RCLONE_CONFIG_MEGA_TYPE=mega
 RCLONE_CONFIG_MEGA_USER=<email>
 RCLONE_CONFIG_MEGA_PASS=<obscured password>
-RCLONE_CONFIG_MEGA_2FA=<optional code>
+RCLONE_CONFIG_MEGA_2FA=<optional fresh code>
 ```
 
 It runs one `rclone copy` command with:
@@ -169,7 +180,8 @@ regenerated, use `--no-ignore-existing` to overwrite it.
 | `MEGA_PASSWORD or MEGA_PASSWORD_OBSCURED is required` | Neither password is configured | Add `MEGA_PASSWORD` or `MEGA_PASSWORD_OBSCURED`. |
 | `Could not obscure the MEGA password` | Empty or unreadable password | Re-enter the secret; test `echo 'secret' \| rclone obscure -`. |
 | MEGA login blocked | Too many rclone logins | Wait for the block to clear; keep one upload command per run. See the [rclone MEGA notes](https://rclone.org/mega/). |
-| Upload fails only on scheduled runs | `MEGA_2FA` is set | Use an account without 2FA for automation. |
+| Upload fails only on scheduled runs | Stale `MEGA_2FA` code, or email/SMS 2FA | Use `MEGA_2FA_SECRET` for TOTP, or a dedicated account without 2FA. |
+| `MEGA_2FA_SECRET is not valid base32` | Secret copied with extra characters | Copy only the base32 secret, not a full `otpauth://` URI. |
 | `No matching files found` | No generated audio, or wrong `--source` | Check `output/audio/`; use `--dry-run` to see matched files. |
 | Duplicate files in MEGA | Re-uploaded with a different command | The default uses `--ignore-existing`; run `rclone dedupe` if duplicates already exist. |
 

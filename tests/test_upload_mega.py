@@ -15,6 +15,30 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from scripts import upload_mega
 
 
+class TotpTests(unittest.TestCase):
+    def test_rfc_6238_vectors(self):
+        secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+        self.assertEqual(
+            upload_mega.generate_totp(secret, timestamp=59, digits=8),
+            "94287082",
+        )
+        self.assertEqual(
+            upload_mega.generate_totp(secret, timestamp=59, digits=6),
+            "287082",
+        )
+
+    def test_spaces_and_hyphens_are_ignored(self):
+        secret = "GEZD GNBV-GY3T QOJQ GEZD GNBV GY3T QOJQ"
+        self.assertEqual(
+            upload_mega.generate_totp(secret, timestamp=59),
+            "287082",
+        )
+
+    def test_invalid_secret_is_rejected(self):
+        with self.assertRaises(upload_mega.MegaUploadError):
+            upload_mega.generate_totp("not-base32!")
+
+
 class RemoteTargetTests(unittest.TestCase):
     def test_adds_prefix_and_date_subfolder(self):
         self.assertEqual(
@@ -96,6 +120,7 @@ class EnvironmentTests(unittest.TestCase):
             "PATH": "/usr/bin",
             "MEGA_EMAIL": "me@example.com",
             "MEGA_PASSWORD": "plain-secret",
+            "MEGA_2FA_SECRET": "BASE32SECRET",
         }
         with mock.patch.object(
             upload_mega, "obscure_password", return_value="OBSCURED"
@@ -111,6 +136,7 @@ class EnvironmentTests(unittest.TestCase):
         self.assertEqual(env["RCLONE_CONFIG_MEGA_PASS"], "OBSCURED")
         self.assertNotIn("MEGA_PASSWORD", env)
         self.assertNotIn("MEGA_PASSWORD_OBSCURED", env)
+        self.assertNotIn("MEGA_2FA_SECRET", env)
 
     def test_preobscured_password_does_not_call_obscure(self):
         with mock.patch.object(upload_mega, "obscure_password") as obscure:
@@ -223,6 +249,55 @@ class MainTests(unittest.TestCase):
         self.assertIn("mega:AfricaStartupLedger/audio/test", command)
         self.assertNotIn("secret", " ".join(command))
         build_env.assert_called_once()
+
+    def test_totp_secret_is_used_for_upload(self):
+        with tempfile.TemporaryDirectory(prefix="mega-upload-test-") as temp:
+            root = Path(temp)
+            (root / "slug").mkdir()
+            (root / "slug" / "mix.mp3").write_text("x", encoding="utf-8")
+            output = StringIO()
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "MEGA_EMAIL": "me@example.com",
+                    "MEGA_PASSWORD": "secret",
+                    "MEGA_2FA": "",
+                    "MEGA_2FA_SECRET": "BASE32SECRET",
+                },
+                clear=False,
+            ), mock.patch.object(
+                upload_mega, "rclone_binary", return_value="/usr/bin/rclone"
+            ), mock.patch.object(
+                upload_mega, "generate_totp", return_value="654321"
+            ) as totp, mock.patch.object(
+                upload_mega,
+                "build_rclone_env",
+                return_value={"RCLONE_CONFIG_MEGA_TYPE": "mega"},
+            ) as build_env, mock.patch.object(
+                upload_mega.subprocess, "run"
+            ) as run:
+                run.return_value = subprocess.CompletedProcess(
+                    args=[], returncode=0
+                )
+                with redirect_stdout(output):
+                    code = upload_mega.main(
+                        [
+                            "--source",
+                            str(root),
+                            "--remote",
+                            "AfricaStartupLedger/audio",
+                            "--subfolder",
+                            "test",
+                        ]
+                    )
+
+        self.assertEqual(code, 0)
+        build_env.assert_called_once()
+        totp.assert_called_once_with("BASE32SECRET")
+        self.assertEqual(
+            run.call_args.kwargs["env"]["RCLONE_CONFIG_MEGA_2FA"],
+            "654321",
+        )
 
     def test_check_reports_status_without_secrets(self):
         with tempfile.TemporaryDirectory(prefix="mega-upload-test-") as temp:

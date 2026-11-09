@@ -105,7 +105,7 @@ gh secret set MEGA_EMAIL --repo j2sleek/content-factory
 gh secret set MEGA_PASSWORD --repo j2sleek/content-factory
 ```
 
-The upload step is skipped until those secrets exist. See [`docs/MEGA_UPLOAD.md`](docs/MEGA_UPLOAD.md) for the folder layout, the 2FA caveat, and local test commands.
+The upload step is skipped until those secrets exist. If the MEGA account uses TOTP two-factor authentication, also set `MEGA_2FA_SECRET` (the base32 authenticator secret) so each upload can generate a fresh code. See [`docs/MEGA_UPLOAD.md`](docs/MEGA_UPLOAD.md) for the folder layout, the 2FA options, and local test commands.
 
 ## Quick Start
 See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) for full deployment instructions.

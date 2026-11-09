@@ -19,7 +19,8 @@ Credentials are read from the environment and never printed:
 * ``MEGA_EMAIL`` (required)
 * ``MEGA_PASSWORD`` (required unless an obscured password is supplied)
 * ``MEGA_PASSWORD_OBSCURED`` (optional, already processed by ``rclone obscure``)
-* ``MEGA_2FA`` (optional, only useful for a one-off manual run)
+* ``MEGA_2FA`` (optional, a current code for a one-off manual run)
+* ``MEGA_2FA_SECRET`` (optional base32 TOTP secret for unattended runs)
 * ``MEGA_REMOTE_PATH`` (optional, default ``AfricaStartupLedger/audio``)
 
 The password is obscured at runtime with ``rclone obscure -`` (via stdin) so it
@@ -34,10 +35,15 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
+import hmac
 import os
 import shlex
 import shutil
+import struct
 import subprocess
+import time
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
@@ -79,6 +85,31 @@ def rclone_binary() -> str:
             "install rclone from https://rclone.org/install/."
         )
     return binary
+
+
+def generate_totp(
+    secret: str,
+    *,
+    timestamp: Optional[float] = None,
+    digits: int = 6,
+    period: int = 30,
+) -> str:
+    """Generate a standard TOTP code from a base32 secret."""
+    normalized = "".join(secret.split()).upper().replace("-", "").rstrip("=")
+    if not normalized:
+        raise MegaUploadError("MEGA_2FA_SECRET is empty.")
+    padding = "=" * ((8 - len(normalized) % 8) % 8)
+    try:
+        key = base64.b32decode(normalized + padding, casefold=True)
+    except Exception as exc:
+        raise MegaUploadError("MEGA_2FA_SECRET is not valid base32.") from exc
+    counter = int((time.time() if timestamp is None else timestamp) // period)
+    digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    code = (struct.unpack(">I", digest[offset : offset + 4])[0] & 0x7FFFFFFF) % (
+        10**digits
+    )
+    return f"{code:0{digits}d}"
 
 
 def obscure_password(password: str) -> str:
@@ -125,6 +156,7 @@ def build_rclone_env(
         "MEGA_PASSWORD",
         "MEGA_PASSWORD_OBSCURED",
         "MEGA_2FA",
+        "MEGA_2FA_SECRET",
         "RCLONE_CONFIG_MEGA_TYPE",
         "RCLONE_CONFIG_MEGA_USER",
         "RCLONE_CONFIG_MEGA_PASS",
@@ -233,12 +265,12 @@ def check_environment(args: argparse.Namespace) -> int:
     else:
         password_status = "not set"
     log(f"MEGA_PASSWORD: {password_status}")
-    log(f"MEGA_2FA: {'set' if os.environ.get('MEGA_2FA') else 'not set'}")
     if os.environ.get("MEGA_2FA"):
-        log(
-            "  Warning: MEGA_2FA is time-based. It can work for a one-off manual "
-            "run, but a scheduled run needs an account without 2FA."
-        )
+        log("MEGA_2FA: set (current code)")
+    elif os.environ.get("MEGA_2FA_SECRET"):
+        log("MEGA_2FA_SECRET: set (a fresh code will be generated at upload time)")
+    else:
+        log("MEGA_2FA: not set")
     return 0
 
 
@@ -267,12 +299,8 @@ def run_upload(args: argparse.Namespace) -> int:
     email = os.environ.get("MEGA_EMAIL", "")
     password = os.environ.get("MEGA_PASSWORD", "")
     password_obscured = os.environ.get("MEGA_PASSWORD_OBSCURED", "")
-    twofa = os.environ.get("MEGA_2FA", "")
-    if twofa:
-        log(
-            "Warning: MEGA_2FA is a time-based code. Use it for a one-off run; "
-            "scheduled runs need an account without 2FA."
-        )
+    twofa = os.environ.get("MEGA_2FA", "").strip()
+    twofa_secret = os.environ.get("MEGA_2FA_SECRET", "").strip()
 
     binary = rclone_binary()
     command[0] = binary
@@ -282,6 +310,10 @@ def run_upload(args: argparse.Namespace) -> int:
         password_obscured=password_obscured,
         twofa=twofa,
     )
+    if not twofa and twofa_secret:
+        # Generate as late as possible so the 30-second TOTP window is fresh.
+        env["RCLONE_CONFIG_MEGA_2FA"] = generate_totp(twofa_secret)
+        log("Generated a fresh MEGA 2FA code from MEGA_2FA_SECRET.")
     log(f"Uploading {len(files)} file(s) from {source}")
     log(f"Destination: {destination}")
     result = subprocess.run(command, env=env, check=False)
