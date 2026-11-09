@@ -307,6 +307,8 @@ Add these repository secrets:
 
 The workflow exposes the ElevenLabs values as job-level environment variables and only runs the audio step when both are present. It runs `--from-sheet --limit 3 --only-missing --update-sheet`, so the sheet records the audio path/status. Generated audio is uploaded as a workflow artifact; it is not committed to Git. See `.github/workflows/full-pipeline.yml`.
 
+To verify the secrets without running the full pipeline, open **Actions → ElevenLabs Audio Test → Run workflow**. That manual-only workflow uses a fixed sample script and the bundled theme, then uploads its audio artifact. It does not read or write the Google Sheet.
+
 Add the two audio secrets with GitHub CLI (paste each value when prompted), or use **Settings → Secrets and variables → Actions → New repository secret**:
 
 ```bash

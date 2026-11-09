@@ -1,0 +1,94 @@
+name: ElevenLabs Audio Test
+
+# Manual smoke test for the ElevenLabs credentials and the real
+# voice -> bundled music -> loudness-normalized mix path. It does not run on a
+# schedule and does not read or write the Google Sheet.
+on:
+  workflow_dispatch:
+
+jobs:
+  audio-test:
+    runs-on: self-hosted
+    timeout-minutes: 30
+    env:
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+      ELEVENLABS_TTS_MODEL: ${{ vars.ELEVENLABS_TTS_MODEL }}
+      ELEVENLABS_MUSIC_PROVIDER: bundled
+      PYTHONPATH: .
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v5
+
+      - name: Setup Python deps
+        run: |
+          if [ ! -d "venv" ]; then
+            python3 -m venv venv
+          fi
+          . venv/bin/activate
+          pip install -r requirements.txt
+
+      - name: Verify ElevenLabs secrets
+        run: |
+          if [ -z "$ELEVENLABS_API_KEY" ]; then
+            echo "::error::ELEVENLABS_API_KEY is empty. Add the repository secret first."
+            exit 1
+          fi
+          if [ -z "$ELEVENLABS_VOICE_ID" ]; then
+            echo "::error::ELEVENLABS_VOICE_ID is empty. Add the Voice Design voice ID as a repository secret."
+            exit 1
+          fi
+          echo "::add-mask::$ELEVENLABS_VOICE_ID"
+          echo "Both ElevenLabs secrets are present."
+          . venv/bin/activate
+          python scripts/voiceover.py --check
+
+      - name: Generate test voiceover with bundled music
+        run: |
+          . venv/bin/activate
+          command -v ffmpeg >/dev/null || (apt-get update && apt-get install -y ffmpeg)
+          cat > /tmp/ledger-audio-test.txt <<'EOF'
+          Welcome to The Africa Startup Ledger, your ninety-second briefing on the capital moving across the continent. A Nairobi-based climate finance company has raised twenty-four million dollars to expand solar credit across East Africa. In Lagos, a payments platform closed a Series B round led by a local growth fund. And in Cape Town, a health-tech company is partnering with clinics in Nairobi and Accra to widen access to diagnostics. We'll break down the rounds, the investors, and what the capital signals for founders and funders. Let's get into the numbers.
+          EOF
+          python scripts/voiceover.py \
+            --text-file /tmp/ledger-audio-test.txt \
+            --name elevenlabs-voice-test \
+            --music-provider bundled \
+            --output-dir output/audio-test
+
+      - name: Inspect output
+        run: |
+          set -euo pipefail
+          ARTIFACT_DIR="output/audio-test/elevenlabs-voice-test"
+          test -f "$ARTIFACT_DIR/mix.mp3"
+          test -f "$ARTIFACT_DIR/mix.wav"
+          test -f "$ARTIFACT_DIR/metadata.json"
+          echo "--- metadata ---"
+          cat "$ARTIFACT_DIR/metadata.json"
+          echo "--- ffprobe ---"
+          ffprobe -v error \
+            -show_entries format=duration,size,bit_rate \
+            -show_entries stream=codec_name,sample_rate,channels \
+            -of default=noprint_wrappers=1 "$ARTIFACT_DIR/mix.wav"
+          echo "--- loudness ---"
+          ffmpeg -hide_banner -nostats -i "$ARTIFACT_DIR/mix.wav" \
+            -af loudnorm=I=-16:TP=-1.5:LRA=11:print_format=summary \
+            -f null - 2>&1 | tail -20
+          {
+            echo "## ElevenLabs audio test"
+            echo ""
+            echo "Secrets reached the runner and a real mix was generated."
+            echo ""
+            echo '```json'
+            cat "$ARTIFACT_DIR/metadata.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test audio
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: elevenlabs-audio-test-${{ github.run_id }}
+          path: output/audio-test/
+          if-no-files-found: warn
+          retention-days: 7
