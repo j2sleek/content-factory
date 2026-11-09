@@ -38,6 +38,10 @@ Go to: `https://github.com/j2sleek/content-factory/settings/secrets/actions`
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Step 1.6 | Entire contents of service account JSON file |
 | `ELEVENLABS_API_KEY` | [elevenlabs.io](https://elevenlabs.io) | Optional: enables voiceover generation. The pipeline runs without it and skips the audio step. |
 | `ELEVENLABS_VOICE_ID` | ElevenLabs voice page | Optional: the licensed channel voice ID. Required with the API key for audio. |
+| `MEGA_EMAIL` | MEGA account | Optional: enables the MEGA audio archive. |
+| `MEGA_PASSWORD` | MEGA account | Optional: MEGA password, obscured at runtime. Use `MEGA_PASSWORD_OBSCURED` instead if preferred. |
+| `MEGA_PASSWORD_OBSCURED` | `rclone obscure -` | Optional alternative to `MEGA_PASSWORD`; takes precedence when both are set. |
+| `MEGA_2FA` | MEGA account | Optional: time-based code for a one-off manual run; not suitable for scheduled uploads. |
 
 ### GitHub Variables (Optional)
 Go to: `https://github.com/j2sleek/content-factory/settings/variables/actions`
@@ -45,6 +49,7 @@ Go to: `https://github.com/j2sleek/content-factory/settings/variables/actions`
 | Variable Name | Value | Description |
 |---------------|-------|-------------|
 | `OPENCODE_MODEL` | `big-pickle` | Model for AI content generation |
+| `MEGA_REMOTE_PATH` | `AfricaStartupLedger/audio` | Base MEGA folder for archived audio. |
 
 ### Apps Script Properties (Required)
 Go to: Apps Script Project > Project Settings > Script Properties
@@ -176,6 +181,16 @@ gh secret set ELEVENLABS_VOICE_ID --repo j2sleek/content-factory
 
 Paste each value when prompted. If GitHub CLI is not installed, use **Settings → Secrets and variables → Actions → New repository secret** in the repository. The committed default is `music.provider: bundled`, so no paid Music API is required. To use Eleven Music later, set the repository variable `ELEVENLABS_MUSIC_PROVIDER=elevenlabs`.
 
+### 3.4 MEGA archive (optional)
+The MEGA upload step is skipped until `MEGA_EMAIL` and a MEGA password exist. Add them after audio generation works:
+
+```bash
+gh secret set MEGA_EMAIL --repo j2sleek/content-factory
+gh secret set MEGA_PASSWORD --repo j2sleek/content-factory
+```
+
+Optionally set the repository variable `MEGA_REMOTE_PATH` (default `AfricaStartupLedger/audio`). The production layout is `mega:<MEGA_REMOTE_PATH>/<slug>/`. For 2FA accounts, see the important limitation in [`docs/MEGA_UPLOAD.md`](docs/MEGA_UPLOAD.md): rclone is stateless, so a time-based code cannot support unattended scheduled runs.
+
 ---
 
 ## Step 4: Test the Pipeline
@@ -277,6 +292,8 @@ python3 scripts/voiceover.py --text-file /tmp/script.txt --name sample --music-p
 ```
 
 Add `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` to GitHub Secrets to enable the optional workflow audio step. The step is skipped when either secret is absent, and finished audio is uploaded as a workflow artifact rather than committed. See [`docs/VOICE_AND_MUSIC.md`](VOICE_AND_MUSIC.md) for setup, music options, open-source cloning licences, and the brand asset inventory.
+
+Add `MEGA_EMAIL` and `MEGA_PASSWORD` to archive each finished folder (script, voice stem, WAV/MP3 mix, and metadata) to MEGA. The upload is optional and non-fatal; see [`docs/MEGA_UPLOAD.md`](docs/MEGA_UPLOAD.md) for the folder layout and 2FA caveat.
 
 Brand files are in `assets/brand/` (SVG masters, 1024/2048/4096 px marks, horizontal/stacked lockups, 1080p/4K end cards). The original 96-second theme is in `assets/audio/`.
 

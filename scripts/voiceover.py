@@ -98,7 +98,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "voice_delay_ms": 600,
         "tail_seconds": 2.0,
         "voice_gain_db": 0.0,
-        "music_gain_db": -22.0,
+        "music_gain_db": -10.0,
         "ducking": {
             "threshold": 0.03,
             "ratio": 12,
@@ -165,6 +165,14 @@ def load_config(path: Optional[str] = None) -> Dict[str, Any]:
         config["music"]["provider"] = os.environ["ELEVENLABS_MUSIC_PROVIDER"].strip()
     if os.environ.get("AUDIO_OUTPUT_DIR"):
         config["outputs"]["directory"] = os.environ["AUDIO_OUTPUT_DIR"].strip()
+    if os.environ.get("AUDIO_MUSIC_GAIN_DB"):
+        raw_gain = os.environ["AUDIO_MUSIC_GAIN_DB"].strip()
+        try:
+            config["mix"]["music_gain_db"] = float(raw_gain)
+        except ValueError as exc:
+            raise VoiceoverError(
+                f"AUDIO_MUSIC_GAIN_DB must be a number, got {raw_gain!r}."
+            ) from exc
     config["_api_key"] = os.environ.get("ELEVENLABS_API_KEY", "").strip()
     return config
 
@@ -697,7 +705,7 @@ def mix_voice_and_music(
     delay_ms = int(mix.get("voice_delay_ms", 600))
     tail = float(mix.get("tail_seconds", 2.0))
     voice_gain = float(mix.get("voice_gain_db", 0.0))
-    music_gain = float(mix.get("music_gain_db", -22.0))
+    music_gain = float(mix.get("music_gain_db", -10.0))
     duck = mix.get("ducking") or {}
     loudness = mix.get("loudness") or {}
     fade_in = float(mix.get("fade_in_seconds", 1.5))
@@ -998,6 +1006,12 @@ def process_record(record: Dict[str, Any], config: Dict[str, Any], args: argpars
             if music_path and music_path.exists() and music_path.resolve() != stem_music.resolve():
                 shutil.copy2(music_path, stem_music)
 
+        script_txt = output_dir / "script.txt"
+        script_txt.write_text(
+            str(record.get("text") or "").strip() + "\n",
+            encoding="utf-8",
+        )
+
         metadata = {
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "slug": record["slug"],
@@ -1027,6 +1041,7 @@ def process_record(record: Dict[str, Any], config: Dict[str, Any], args: argpars
                 "sample_rate": config["mix"].get("sample_rate"),
             },
             "files": {
+                "script_txt": _display_path(script_txt),
                 "mix_wav": _display_path(output_dir / "mix.wav"),
                 "mix_mp3": _display_path(output_dir / "mix.mp3")
                 if (output_dir / "mix.mp3").exists()
@@ -1084,6 +1099,7 @@ def check_environment(config: Dict[str, Any]) -> int:
     log(f"Voice ID: {config['voice'].get('voice_id') or '<unset>'}")
     log(f"TTS model: {config['voice'].get('model_id')}")
     log(f"Music provider: {config['music'].get('provider')}")
+    log(f"Music gain: {config['mix'].get('music_gain_db')} dB")
     fallback = _fallback_music_path(config)
     log(f"Bundled theme: {fallback} ({'found' if fallback.exists() else 'MISSING'})")
     for binary in ("ffmpeg", "ffprobe"):

@@ -15,6 +15,11 @@ jobs:
       ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
       ELEVENLABS_TTS_MODEL: ${{ vars.ELEVENLABS_TTS_MODEL }}
       ELEVENLABS_MUSIC_PROVIDER: bundled
+      MEGA_EMAIL: ${{ secrets.MEGA_EMAIL }}
+      MEGA_PASSWORD: ${{ secrets.MEGA_PASSWORD }}
+      MEGA_PASSWORD_OBSCURED: ${{ secrets.MEGA_PASSWORD_OBSCURED }}
+      MEGA_2FA: ${{ secrets.MEGA_2FA }}
+      MEGA_REMOTE_PATH: ${{ vars.MEGA_REMOTE_PATH }}
       PYTHONPATH: .
     steps:
       - name: Checkout repo
@@ -60,6 +65,7 @@ jobs:
         run: |
           set -euo pipefail
           ARTIFACT_DIR="output/audio-test/elevenlabs-voice-test"
+          test -f "$ARTIFACT_DIR/script.txt"
           test -f "$ARTIFACT_DIR/mix.mp3"
           test -f "$ARTIFACT_DIR/mix.wav"
           test -f "$ARTIFACT_DIR/metadata.json"
@@ -83,6 +89,18 @@ jobs:
             cat "$ARTIFACT_DIR/metadata.json"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Optional MEGA smoke test. Test audio goes to <remote>/test/ so it never
+      # mixes with the production folders.
+      - name: Upload test audio to MEGA
+        if: ${{ env.MEGA_EMAIL != '' && (env.MEGA_PASSWORD != '' || env.MEGA_PASSWORD_OBSCURED != '') }}
+        continue-on-error: true
+        run: |
+          bash scripts/install_rclone.sh
+          . venv/bin/activate
+          python scripts/upload_mega.py \
+            --source output/audio-test \
+            --subfolder test
 
       - name: Upload test audio
         if: always()

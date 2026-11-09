@@ -44,4 +44,13 @@ python3 scripts/voiceover.py \
 
 `scripts/voiceover.py` loops the bed when the voice track is longer than 96
 seconds, ducks it under the narrator, and exports the final mix at -16 LUFS /
--1.5 dBTP.
+-1.5 dBTP. The default music gain is `-10 dB` so the bed is audible; tune it in
+`config/audio.yaml` or with `AUDIO_MUSIC_GAIN_DB`.
+
+## Replacing the theme
+
+The bundled theme is a default, not a permanent choice. To swap it, either
+replace `ledger-theme-96s.mp3` with the new licensed track or point
+`music.fallback_file` in `config/audio.yaml` at the new file. Keep the source
+licence with the file, and re-check `music_gain_db` because a new track may be
+mastered at a different level.

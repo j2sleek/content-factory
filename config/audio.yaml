@@ -10,6 +10,7 @@
 #   ELEVENLABS_TTS_MODEL     overrides voice.model_id
 #   ELEVENLABS_MUSIC_PROVIDER  elevenlabs | bundled | none
 #   AUDIO_OUTPUT_DIR         overrides outputs.directory
+#   AUDIO_MUSIC_GAIN_DB      overrides mix.music_gain_db (for quick tuning)
 
 provider: elevenlabs
 
@@ -51,6 +52,8 @@ music:
   # bundled theme is always used if Eleven Music is unavailable.
   force_instrumental: true
   output_format: mp3_44100_192
+  # Replace this file (or point fallback_file at a new licensed track) when the
+  # channel theme changes. The mixer loops short beds to fit the script.
   fallback_file: assets/audio/ledger-theme-96s.mp3
 
 mix:
@@ -59,7 +62,10 @@ mix:
   voice_delay_ms: 600
   tail_seconds: 2.0
   voice_gain_db: 0.0
-  music_gain_db: -22.0
+  # The bundled theme is already mastered with headroom (mean around -21 dB),
+  # so -10 dB keeps it audible under the narrator without masking speech.
+  # Raise toward 0 dB for a more prominent bed; lower it for a quieter one.
+  music_gain_db: -10.0
   ducking:
     threshold: 0.03
     ratio: 12

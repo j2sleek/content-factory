@@ -30,6 +30,9 @@ python3 scripts/voiceover.py \
 # Regenerate the original music bed (optional; assets are committed)
 pip install -r requirements-audio.txt
 python3 scripts/make_brand_music.py
+
+# Preview the MEGA archive command without uploading (optional)
+python3 scripts/upload_mega.py --source output/audio --dry-run
 ```
 
 The first real run needs:
@@ -172,6 +175,7 @@ Each run writes a self-contained folder under `output/audio/<slug>/`:
 
 | File | Format | Use |
 |---|---|---|
+| `script.txt` | UTF-8 | The spoken script, stored next to the audio for a self-contained archive. |
 | `mix.wav` | 48 kHz, stereo, 24-bit PCM | Primary editing master; import into Resolve/Premiere. |
 | `mix.mp3` | 48 kHz stereo, 320 kbps | Review, upload, or quick sharing. |
 | `voice.wav` | 48 kHz mono, 24-bit PCM | Dry voice stem for re-editing or alternate music. |
@@ -181,6 +185,12 @@ Each run writes a self-contained folder under `output/audio/<slug>/`:
 `shorts_scripts` also gets three operational columns: `Audio Path`, `Audio Status`, and `Audio Generated At`. Use `--update-sheet` to fill them after a successful mix. Matching is by `Deal ID`, then exact script text, then startup name. The workflow audio step enables this automatically.
 
 The mix has a 600 ms voice delay, a 2 s tail, a 1.5 s fade-in, and a 3 s fade-out. The music bed is ducked under the voice with `sidechaincompress` and the final mix is normalized to **-16 LUFS**, **-1.5 dBTP**, LRA 11. These are sensible web-video targets; adjust `config/audio.yaml` if the edit needs a different standard.
+
+`mix.music_gain_db` defaults to **-10 dB**. The earlier `-22 dB` setting made the already-mastered theme effectively inaudible after ducking. Adjust it in `config/audio.yaml`, or override it for one run with `AUDIO_MUSIC_GAIN_DB`, for example:
+
+```bash
+AUDIO_MUSIC_GAIN_DB=-7 python3 scripts/voiceover.py --from-sheet --limit 1
+```
 
 ## 7. Music options
 
@@ -207,6 +217,13 @@ python3 scripts/voiceover.py --from-sheet --limit 1 --music-provider bundled
 ```
 
 The mixer loops the bed if the voice is longer than the available music.
+
+To replace the bundled theme permanently, either replace
+`assets/audio/ledger-theme-96s.mp3` with the new licensed track or point
+`music.fallback_file` in `config/audio.yaml` at the new file. Keep the old file
+until the new mix has been checked; the mixer loops short beds automatically.
+The theme's own mastering level may differ, so re-check `music_gain_db` after a
+swap.
 
 ### 7.3 Custom music
 
@@ -304,19 +321,27 @@ Add these repository secrets:
 | `ELEVENLABS_VOICE_ID` | For audio generation | The licensed channel voice. |
 | `SHEET_ID` | Already required | Reads `shorts_scripts`. |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Already required | Google Sheets access. |
+| `MEGA_EMAIL` | For MEGA archive | MEGA account email. |
+| `MEGA_PASSWORD` | For MEGA archive | MEGA password; obscured at runtime. |
+| `MEGA_PASSWORD_OBSCURED` | Optional alternative | Pre-obscured password from `rclone obscure`. |
+| `MEGA_2FA` | Optional/manual only | Time-based code; not suitable for scheduled runs. |
 
 The workflow exposes the ElevenLabs values as job-level environment variables and only runs the audio step when both are present. It runs `--from-sheet --limit 3 --only-missing --update-sheet`, so the sheet records the audio path/status. Generated audio is uploaded as a workflow artifact; it is not committed to Git. See `.github/workflows/full-pipeline.yml`.
 
-To verify the secrets without running the full pipeline, open **Actions → ElevenLabs Audio Test → Run workflow**. That manual-only workflow uses a fixed sample script and the bundled theme, then uploads its audio artifact. It does not read or write the Google Sheet.
+When MEGA credentials are present, the same workflow also archives `script.txt`, the voice stem, both mix formats, and `metadata.json` under `mega:<MEGA_REMOTE_PATH>/<slug>/`. See [MEGA_UPLOAD.md](MEGA_UPLOAD.md) for setup, the 2FA caveat, and troubleshooting. The MEGA step is non-fatal so a storage outage does not discard a finished audio run.
 
-Add the two audio secrets with GitHub CLI (paste each value when prompted), or use **Settings → Secrets and variables → Actions → New repository secret**:
+To verify the secrets without running the full pipeline, open **Actions → ElevenLabs Audio Test → Run workflow**. That manual-only workflow uses a fixed sample script and the bundled theme, then uploads its audio artifact. If MEGA is configured, it also uploads to `<MEGA_REMOTE_PATH>/test/`. It does not read or write the Google Sheet.
+
+Add the audio secrets with GitHub CLI (paste each value when prompted), or use **Settings → Secrets and variables → Actions → New repository secret**:
 
 ```bash
 gh secret set ELEVENLABS_API_KEY --repo j2sleek/content-factory
 gh secret set ELEVENLABS_VOICE_ID --repo j2sleek/content-factory
+gh secret set MEGA_EMAIL --repo j2sleek/content-factory
+gh secret set MEGA_PASSWORD --repo j2sleek/content-factory
 ```
 
-Optional repository variables: `ELEVENLABS_TTS_MODEL` (for example `eleven_v4`) and `ELEVENLABS_MUSIC_PROVIDER` (`elevenlabs`, `bundled`, or `none`). The workflow defaults `ELEVENLABS_MUSIC_PROVIDER` to `bundled`, so no Music API plan is required.
+Optional repository variables: `ELEVENLABS_TTS_MODEL` (for example `eleven_v4`), `ELEVENLABS_MUSIC_PROVIDER` (`elevenlabs`, `bundled`, or `none`), and `MEGA_REMOTE_PATH` (default `AfricaStartupLedger/audio`). The workflow defaults `ELEVENLABS_MUSIC_PROVIDER` to `bundled`, so no Music API plan is required.
 
 ## 11. Troubleshooting
 
@@ -327,12 +352,31 @@ Optional repository variables: `ELEVENLABS_TTS_MODEL` (for example `eleven_v4`) 
 | TTS returns 401/403 | Bad key or plan limitation | Recheck the key; confirm the account tier for 192 kbps/PCM. |
 | Music falls back to bundled | Music API requires a paid plan, or the prompt/model is rejected | Upgrade the plan or keep `music.provider: bundled`. |
 | Mix is too quiet/too loud | Target loudness or gain mismatch | Adjust `mix.loudness.target_lufs`, `music_gain_db`, or `voice_gain_db`. |
+| Music is barely audible | Bed gain too low for the track's mastering | Raise `music_gain_db` (default is `-10`) or use `AUDIO_MUSIC_GAIN_DB`. |
 | Music overwhelms the voice | Ducking not strong enough | Lower `music_gain_db` or raise `ducking.ratio` / lower `threshold`. |
+| MEGA upload says rclone is missing | Binary not installed on the runner | `bash scripts/install_rclone.sh`. |
+| MEGA upload fails on a scheduled run | Account has 2FA | Use a dedicated account without 2FA; see [MEGA_UPLOAD.md](MEGA_UPLOAD.md). |
 | `make_brand_music.py` fails on numpy | Audio extras not installed | `pip install -r requirements-audio.txt`. |
 | SVG text renders with a fallback font | Inter not installed | Install Inter, or edit the `font-family` fallback. |
 | `shorts_scripts` cannot be read | Missing Google credentials | Set `SHEET_ID` and `GOOGLE_SERVICE_ACCOUNT_JSON`, or use `--text-file`. |
 
-## 12. Licensing and consent
+## 12. MEGA audio archive
+
+The full pipeline and the manual audio test can archive finished audio to MEGA
+with rclone. Configure `MEGA_EMAIL`, `MEGA_PASSWORD` (or
+`MEGA_PASSWORD_OBSCURED`), and the optional `MEGA_REMOTE_PATH` variable. The
+production layout is `mega:<MEGA_REMOTE_PATH>/<slug>/`; the manual test uses
+`mega:<MEGA_REMOTE_PATH>/test/<slug>/`.
+
+```bash
+python3 scripts/upload_mega.py --check
+python3 scripts/upload_mega.py --source output/audio --dry-run
+```
+
+See [MEGA_UPLOAD.md](MEGA_UPLOAD.md) for account setup, the important 2FA
+caveat, and troubleshooting.
+
+## 13. Licensing and consent
 
 - **Voice:** Only clone a voice with explicit, documented consent from the speaker. A public figure's voice is not automatically licensed for commercial impersonation. Review the provider's terms for the specific voice and plan.
 - **Music:** Eleven Music output is subject to ElevenLabs' terms and your plan. The bundled theme is original to this repository; the repository licence applies.

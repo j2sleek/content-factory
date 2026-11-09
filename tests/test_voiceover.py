@@ -13,6 +13,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from scripts.voiceover import (
+    _fallback_music_path,
     _music_target_seconds,
     _music_url,
     _record_slug,
@@ -42,6 +43,7 @@ class VoiceoverConfigTests(unittest.TestCase):
                 "ELEVENLABS_VOICE_ID": "test-voice",
                 "ELEVENLABS_TTS_MODEL": "eleven_v4",
                 "ELEVENLABS_MUSIC_PROVIDER": "bundled",
+                "AUDIO_MUSIC_GAIN_DB": "-8.5",
             },
             clear=False,
         ):
@@ -50,6 +52,7 @@ class VoiceoverConfigTests(unittest.TestCase):
         self.assertEqual(config["voice"]["voice_id"], "test-voice")
         self.assertEqual(config["voice"]["model_id"], "eleven_v4")
         self.assertEqual(config["music"]["provider"], "bundled")
+        self.assertEqual(config["mix"]["music_gain_db"], -8.5)
 
     def test_committed_config_defaults_to_bundled_music(self):
         with mock.patch.dict(
@@ -59,11 +62,15 @@ class VoiceoverConfigTests(unittest.TestCase):
         ):
             config = load_config()
         self.assertEqual(config["music"]["provider"], "bundled")
-        theme = (
-            Path(__file__).resolve().parents[1]
-            / "assets/audio/ledger-theme-96s.mp3"
-        )
-        self.assertTrue(theme.exists())
+        # Use the configured path so the theme can be replaced without editing
+        # the test.
+        theme = _fallback_music_path(config)
+        self.assertTrue(theme.exists(), theme)
+
+    def test_default_music_gain_is_audible(self):
+        with mock.patch.dict(os.environ, {"AUDIO_MUSIC_GAIN_DB": ""}, clear=False):
+            config = load_config()
+        self.assertEqual(config["mix"]["music_gain_db"], -10.0)
 
     def test_slug_is_stable(self):
         record = {"name": "M-KOPA", "deal_id": "deal-42", "text": "A script."}
@@ -116,13 +123,22 @@ class VoiceoverIntegrationTests(unittest.TestCase):
             process_record(record, config, args)
 
             out_dir = Path(temp) / "test-company"
-            for filename in ("voice.wav", "music.mp3", "mix.wav", "mix.mp3", "metadata.json"):
+            for filename in (
+                "script.txt",
+                "voice.wav",
+                "music.mp3",
+                "mix.wav",
+                "mix.mp3",
+                "metadata.json",
+            ):
                 self.assertTrue((out_dir / filename).exists(), filename)
+            self.assertIn("short deterministic test", (out_dir / "script.txt").read_text())
             self.assertGreater(ffprobe_duration(out_dir / "mix.wav"), 2.0)
             metadata = json.loads((out_dir / "metadata.json").read_text(encoding="utf-8"))
             self.assertEqual(metadata["music"]["provider"], "bundled")
             self.assertEqual(metadata["tts"]["provider"], "local")
             self.assertTrue(metadata["files"]["mix_mp3"])
+            self.assertTrue(metadata["files"]["script_txt"])
 
 
 if __name__ == "__main__":
