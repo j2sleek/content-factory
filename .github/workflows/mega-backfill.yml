@@ -18,6 +18,12 @@ on:
         required: false
         default: ''
 
+# Reading an artifact from a previous run needs the actions scope on the
+# workflow token; the repository default only grants contents: read.
+permissions:
+  actions: read
+  contents: read
+
 jobs:
   backfill:
     runs-on: self-hosted
