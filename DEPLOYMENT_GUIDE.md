@@ -281,7 +281,7 @@ python3 -m unittest discover -s tests -v
 
 ### 5.5 Voiceover, music, and brand assets
 
-The audio step is separate from the script pipeline. `scripts/voiceover.py` cleans the script for speech, calls ElevenLabs TTS, gets an instrumental bed from the bundled original theme by default (or Eleven Music when enabled), mixes the two with ffmpeg sidechain ducking, and writes 48 kHz/24-bit WAV plus 320 kbps MP3, stems, and metadata.
+The audio step is separate from the script pipeline. `scripts/voiceover.py` cleans the script for speech, calls ElevenLabs TTS, gets an instrumental bed from the bundled Miromax theme by default (or Eleven Music when enabled), mixes the two with ffmpeg sidechain ducking, and writes 48 kHz/24-bit WAV plus 320 kbps MP3, stems, and metadata.
 
 ElevenLabs TTS does not attach music to a voice generation. The TTS audio-effects feature can add a noise bed, not a music composition. Music is always a separate track. The committed default is `music.provider: bundled`, so every mix has music without a paid Eleven Music plan.
 

@@ -389,6 +389,6 @@ caveat, and troubleshooting.
 ## 13. Licensing and consent
 
 - **Voice:** Only clone a voice with explicit, documented consent from the speaker. A public figure's voice is not automatically licensed for commercial impersonation. Review the provider's terms for the specific voice and plan.
-- **Music:** Eleven Music output is subject to ElevenLabs' terms and your plan. The bundled theme is original to this repository; the repository licence applies.
+- **Music:** Eleven Music output is subject to ElevenLabs' terms and your plan. The active Miromax theme is used under the Pixabay Content License; see [`assets/audio/README.md`](../assets/audio/README.md). The original 96-second alternate is original to this repository and uses the repository licence.
 - **Open-source models:** A permissive code licence does not always cover the pretrained weights or the training data. Check both. XTTS-v2 (CPML) and F5-TTS official weights (CC-BY-NC) are not suitable for monetized output without separate permission.
 - **Output:** Keep the `metadata.json` for each published brief so you can trace the voice, model, script hash, and music source.

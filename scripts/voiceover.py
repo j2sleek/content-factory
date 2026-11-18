@@ -4,7 +4,7 @@
 The provider split is deliberate:
 
 * ElevenLabs text-to-speech returns a dry voice track.
-* Eleven Music (or the bundled original theme) returns an instrumental bed.
+* Eleven Music (or the bundled theme) returns an instrumental bed.
 * ffmpeg sidechain-compresses the bed under the voice and exports a loudness-
   normalised WAV plus a 320 kbps MP3.
 

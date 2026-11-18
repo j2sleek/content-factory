@@ -37,7 +37,7 @@ voice:
   pronunciation_dictionary_locators: []
 
 music:
-  # "bundled" uses the original theme committed in assets/audio and needs no
+  # "bundled" uses the active theme committed in assets/audio and needs no
   # paid Music API. Set "elevenlabs" once the account has Music API access;
   # "none" produces a voice-only track.
   provider: bundled

@@ -76,7 +76,7 @@ python3 -m unittest discover -s tests -v
 
 The voice/music pipeline is separate from the script pipeline:
 
-1. `scripts/voiceover.py` cleans the script for speech, generates the voice with ElevenLabs TTS, gets an instrumental bed from the bundled original theme by default (or Eleven Music when enabled), and mixes both with ffmpeg sidechain ducking.
+1. `scripts/voiceover.py` cleans the script for speech, generates the voice with ElevenLabs TTS, gets an instrumental bed from the bundled Miromax theme by default (or Eleven Music when enabled), and mixes both with ffmpeg sidechain ducking.
 2. Every finished mix is written as 48 kHz/24-bit WAV plus 320 kbps MP3, with the spoken `script.txt`, dry voice and music stems, and a `metadata.json`.
 3. The logo, horizontal/stacked lockups, transparent marks, and 1080p/4K end cards live in [`assets/brand/`](assets/brand/). The active Miromax theme and the original 96-second alternate live in [`assets/audio/`](assets/audio/).
 
