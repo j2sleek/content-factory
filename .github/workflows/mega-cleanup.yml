@@ -61,4 +61,4 @@ jobs:
               exit 1
               ;;
           esac
-          python scripts/upload_mega.py --delete --subfolder "$SLUG"
+          python3 scripts/upload_mega.py --delete --subfolder "$SLUG"
