@@ -18,6 +18,7 @@ from scripts.voiceover import (
     _music_url,
     _record_slug,
     _tts_url,
+    ensure_bundled_music,
     ffprobe_duration,
     load_config,
     process_record,
@@ -71,6 +72,18 @@ class VoiceoverConfigTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"AUDIO_MUSIC_GAIN_DB": ""}, clear=False):
             config = load_config()
         self.assertEqual(config["mix"]["music_gain_db"], -14.0)
+
+    def test_missing_active_theme_falls_back_to_original(self):
+        with tempfile.TemporaryDirectory(prefix="voiceover-theme-") as temp:
+            config = load_config()
+            config["music"]["fallback_file"] = str(Path(temp) / "missing-theme.mp3")
+            destination = Path(temp) / "music.mp3"
+            with mock.patch("scripts.voiceover.log") as log:
+                result = ensure_bundled_music(config, destination)
+            self.assertEqual(result, destination)
+            original = Path("assets/audio/ledger-theme-96s.mp3").resolve()
+            self.assertEqual(destination.read_bytes(), original.read_bytes())
+            self.assertIn("using ledger-theme-96s.mp3", log.call_args.args[0])
 
     def test_slug_is_stable(self):
         record = {"name": "M-KOPA", "deal_id": "deal-42", "text": "A script."}

@@ -595,18 +595,27 @@ def _fallback_music_path(config: Dict[str, Any]) -> Path:
 def ensure_bundled_music(config: Dict[str, Any], destination: Path) -> Path:
     fallback = _fallback_music_path(config)
     if not fallback.exists():
-        log(f"  Bundled music missing; generating {fallback}")
-        try:
-            from scripts.make_brand_music import render_theme
+        # The configured bed is normally the third-party loop edit. If it is
+        # missing, use the committed original theme rather than generating a
+        # different track under the third-party filename.
+        original = resolve_path("assets/audio/ledger-theme-96s.mp3")
+        if original.exists():
+            log(f"  Bundled theme {fallback.name} missing; using {original.name}")
+            fallback = original
+        else:
+            log(f"  Bundled music missing; generating {original}")
+            try:
+                from scripts.make_brand_music import render_theme
 
-            wav_path = fallback.with_suffix(".wav")
-            render_theme(str(wav_path), str(fallback))
-        except Exception as exc:
-            raise VoiceoverError(
-                "No Eleven Music track and the bundled theme is missing. "
-                "Run scripts/make_brand_music.py or set music.fallback_file. "
-                f"Details: {exc}"
-            ) from exc
+                wav_path = original.with_suffix(".wav")
+                render_theme(str(wav_path), str(original))
+            except Exception as exc:
+                raise VoiceoverError(
+                    "No Eleven Music track and the bundled theme is missing. "
+                    "Run scripts/make_brand_music.py or set music.fallback_file. "
+                    f"Details: {exc}"
+                ) from exc
+            fallback = original
     destination.parent.mkdir(parents=True, exist_ok=True)
     if fallback.resolve() != destination.resolve():
         shutil.copy2(fallback, destination)
