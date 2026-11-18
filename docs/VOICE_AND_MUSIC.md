@@ -78,7 +78,7 @@ channel:
       logo_stacked_png: "assets/brand/logo-stacked-2048.png"
       end_card_1080p: "assets/brand/end-card-1920x1080.png"
       end_card_4k: "assets/brand/end-card-3840x2160.png"
-    music_theme: "assets/audio/ledger-theme-miromax.mp3"
+    music_theme: "assets/audio/ledger-theme-miromax-loop.mp3"
 ```
 
 ## 3. Why voice and music are separate
@@ -186,7 +186,7 @@ Each run writes a self-contained folder under `output/audio/<slug>/`:
 
 The mix has a 600 ms voice delay, a 2 s tail, a 1.5 s fade-in, and a 3 s fade-out. The music bed is ducked under the voice with `sidechaincompress` and the final mix is normalized to **-16 LUFS**, **-1.5 dBTP**, LRA 11. These are sensible web-video targets; adjust `config/audio.yaml` if the edit needs a different standard.
 
-`mix.music_gain_db` defaults to **-14 dB** for the current Miromax theme. The track is mastered at -13 LUFS with a -0.1 dBTP peak, so it needs more attenuation than the original theme. At -14 dB the ducked bed sits at roughly the same level the original theme reached at -10 dB. The earlier `-22 dB` setting made the original bed effectively inaudible after ducking. Adjust the gain in `config/audio.yaml`, or override it for one run with `AUDIO_MUSIC_GAIN_DB`, for example:
+`mix.music_gain_db` defaults to **-14 dB** for the current Miromax theme. The track is mastered at about -13 LUFS with a -0.1 dBTP peak, so it needs more attenuation than the original theme. At -14 dB the ducked bed sits at roughly the same level the original theme reached at -10 dB. The earlier `-22 dB` setting made the original bed effectively inaudible after ducking. Adjust the gain in `config/audio.yaml`, or override it for one run with `AUDIO_MUSIC_GAIN_DB`, for example:
 
 ```bash
 AUDIO_MUSIC_GAIN_DB=-10 python3 scripts/voiceover.py --from-sheet --limit 1
@@ -202,11 +202,15 @@ Important API detail: the Music API does not allow `seed` together with a text `
 
 ### 7.2 Bundled theme (default)
 
-The active default is `assets/audio/ledger-theme-miromax.mp3`, supplied as
-`miromaxmusic-african-music-589896.mp3`:
+The active default is `assets/audio/ledger-theme-miromax-loop.mp3`, a 60-second
+loop edit of the full `assets/audio/ledger-theme-miromax.mp3` download
+(`miromaxmusic-african-music-589896.mp3`):
 
-- 73.8 seconds, 44.1 kHz stereo, 256 kbps MP3.
-- -13.0 LUFS integrated, -0.1 dBTP true peak.
+- Loop edit: 60.0 seconds, 44.1 kHz stereo, 320 kbps MP3, -12.9 LUFS, -0.1 dBTP.
+- Full source: 73.8 seconds, 44.1 kHz stereo, 256 kbps MP3, -13.0 LUFS, -0.1 dBTP.
+- The raw track fades out over its final ~10 seconds, so looping it directly
+  would leave a silent gap. The loop edit trims at 62 seconds and crossfades the
+  last 2 seconds with the first 2 seconds (30 bars at ~120 BPM).
 - Default mix gain: `-14 dB`.
 - Licensed under the [Pixabay Content License](https://pixabay.com/service/license-summary/), which permits monetized YouTube use. Keep the repository private and do not redistribute the raw MP3 as a standalone download. Suggested credit: "Music: 'African Music' by MiroMaxMusic via Pixabay."
 
@@ -225,7 +229,7 @@ repository licence. Its musical details are in
 [`assets/audio/README.md`](../assets/audio/README.md).
 
 To replace the active theme permanently, replace
-`assets/audio/ledger-theme-miromax.mp3` or point `music.fallback_file` in
+`assets/audio/ledger-theme-miromax-loop.mp3` or point `music.fallback_file` in
 `config/audio.yaml` at the new file, and update `channel.brand.music_theme` in
 `config/channel.yaml`. The mixer loops short beds automatically. The new
 track's mastering level may differ, so re-check `music_gain_db` after a swap.

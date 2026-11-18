@@ -52,10 +52,11 @@ music:
   # bundled theme is always used if Eleven Music is unavailable.
   force_instrumental: true
   output_format: mp3_44100_192
-  # Active channel theme. The original 96-second instrumental is retained at
-  # assets/audio/ledger-theme-96s.mp3 as an alternate. The mixer loops short
+  # Active channel theme. This is a 60-second loop edit of the Miromax track
+  # (2-second crossfade, 30 bars at 120 BPM); the full download and the original
+  # 96-second instrumental are retained as alternates. The mixer loops short
   # beds to fit the script.
-  fallback_file: assets/audio/ledger-theme-miromax.mp3
+  fallback_file: assets/audio/ledger-theme-miromax-loop.mp3
 
 mix:
   sample_rate: 48000

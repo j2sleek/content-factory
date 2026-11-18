@@ -48,7 +48,7 @@ channel:
       logo_stacked_png: "assets/brand/logo-stacked-2048.png"
       end_card_1080p: "assets/brand/end-card-1920x1080.png"
       end_card_4k: "assets/brand/end-card-3840x2160.png"
-    music_theme: "assets/audio/ledger-theme-miromax.mp3"
+    music_theme: "assets/audio/ledger-theme-miromax-loop.mp3"
   title:
     target_min_chars: 55
     target_max_chars: 70

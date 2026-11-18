@@ -90,7 +90,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         ),
         "force_instrumental": True,
         "output_format": "mp3_44100_192",
-        "fallback_file": "assets/audio/ledger-theme-miromax.mp3",
+        "fallback_file": "assets/audio/ledger-theme-miromax-loop.mp3",
     },
     "mix": {
         "sample_rate": 48000,
