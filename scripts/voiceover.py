@@ -90,7 +90,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         ),
         "force_instrumental": True,
         "output_format": "mp3_44100_192",
-        "fallback_file": "assets/audio/ledger-theme-96s.mp3",
+        "fallback_file": "assets/audio/ledger-theme-miromax.mp3",
     },
     "mix": {
         "sample_rate": 48000,
@@ -98,7 +98,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "voice_delay_ms": 600,
         "tail_seconds": 2.0,
         "voice_gain_db": 0.0,
-        "music_gain_db": -10.0,
+        "music_gain_db": -14.0,
         "ducking": {
             "threshold": 0.03,
             "ratio": 12,
@@ -705,7 +705,7 @@ def mix_voice_and_music(
     delay_ms = int(mix.get("voice_delay_ms", 600))
     tail = float(mix.get("tail_seconds", 2.0))
     voice_gain = float(mix.get("voice_gain_db", 0.0))
-    music_gain = float(mix.get("music_gain_db", -10.0))
+    music_gain = float(mix.get("music_gain_db", -14.0))
     duck = mix.get("ducking") or {}
     loudness = mix.get("loudness") or {}
     fade_in = float(mix.get("fade_in_seconds", 1.5))

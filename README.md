@@ -78,9 +78,9 @@ The voice/music pipeline is separate from the script pipeline:
 
 1. `scripts/voiceover.py` cleans the script for speech, generates the voice with ElevenLabs TTS, gets an instrumental bed from the bundled original theme by default (or Eleven Music when enabled), and mixes both with ffmpeg sidechain ducking.
 2. Every finished mix is written as 48 kHz/24-bit WAV plus 320 kbps MP3, with the spoken `script.txt`, dry voice and music stems, and a `metadata.json`.
-3. The logo, horizontal/stacked lockups, transparent marks, and 1080p/4K end cards live in [`assets/brand/`](assets/brand/). The original 96-second theme lives in [`assets/audio/`](assets/audio/).
+3. The logo, horizontal/stacked lockups, transparent marks, and 1080p/4K end cards live in [`assets/brand/`](assets/brand/). The active Miromax theme and the original 96-second alternate live in [`assets/audio/`](assets/audio/).
 
-ElevenLabs TTS cannot attach music to a voice generation. It can add a noise bed, but music is a separate track and must be mixed afterward. The default mix is -16 LUFS / -1.5 dBTP. The committed default is `music.provider: bundled`, so every mix has music even without a paid Eleven Music plan; enable Eleven Music later by setting `music.provider: elevenlabs` or the repository variable `ELEVENLABS_MUSIC_PROVIDER=elevenlabs`.
+ElevenLabs TTS cannot attach music to a voice generation. It can add a noise bed, but music is a separate track and must be mixed afterward. The default mix is -16 LUFS / -1.5 dBTP. The committed default is `music.provider: bundled`, so every mix has music even without a paid Eleven Music plan; enable Eleven Music later by setting `music.provider: elevenlabs` or the repository variable `ELEVENLABS_MUSIC_PROVIDER=elevenlabs`. The current Miromax bed is mastered hot, so its default `music_gain_db` is `-14`; override it with `AUDIO_MUSIC_GAIN_DB` when auditioning. The Miromax theme is used under the Pixabay Content License; see [`assets/audio/README.md`](assets/audio/README.md) for source and attribution details.
 
 ```bash
 python3 scripts/voiceover.py --check

@@ -64,7 +64,7 @@ DEFAULT_CHANNEL: Dict[str, Any] = {
             "end_card_1080p": "assets/brand/end-card-1920x1080.png",
             "end_card_4k": "assets/brand/end-card-3840x2160.png",
         },
-        "music_theme": "assets/audio/ledger-theme-96s.mp3",
+        "music_theme": "assets/audio/ledger-theme-miromax.mp3",
     },
     "title": {
         "target_min_chars": 55,

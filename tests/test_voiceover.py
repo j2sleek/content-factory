@@ -70,7 +70,7 @@ class VoiceoverConfigTests(unittest.TestCase):
     def test_default_music_gain_is_audible(self):
         with mock.patch.dict(os.environ, {"AUDIO_MUSIC_GAIN_DB": ""}, clear=False):
             config = load_config()
-        self.assertEqual(config["mix"]["music_gain_db"], -10.0)
+        self.assertEqual(config["mix"]["music_gain_db"], -14.0)
 
     def test_slug_is_stable(self):
         record = {"name": "M-KOPA", "deal_id": "deal-42", "text": "A script."}
@@ -137,7 +137,7 @@ class VoiceoverIntegrationTests(unittest.TestCase):
             metadata = json.loads((out_dir / "metadata.json").read_text(encoding="utf-8"))
             self.assertEqual(metadata["music"]["provider"], "bundled")
             self.assertEqual(metadata["tts"]["provider"], "local")
-            self.assertEqual(metadata["mix"]["music_gain_db"], -10.0)
+            self.assertEqual(metadata["mix"]["music_gain_db"], -14.0)
             self.assertTrue(metadata["files"]["mix_mp3"])
             self.assertTrue(metadata["files"]["script_txt"])
 

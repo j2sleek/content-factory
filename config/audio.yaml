@@ -52,9 +52,10 @@ music:
   # bundled theme is always used if Eleven Music is unavailable.
   force_instrumental: true
   output_format: mp3_44100_192
-  # Replace this file (or point fallback_file at a new licensed track) when the
-  # channel theme changes. The mixer loops short beds to fit the script.
-  fallback_file: assets/audio/ledger-theme-96s.mp3
+  # Active channel theme. The original 96-second instrumental is retained at
+  # assets/audio/ledger-theme-96s.mp3 as an alternate. The mixer loops short
+  # beds to fit the script.
+  fallback_file: assets/audio/ledger-theme-miromax.mp3
 
 mix:
   sample_rate: 48000
@@ -62,10 +63,10 @@ mix:
   voice_delay_ms: 600
   tail_seconds: 2.0
   voice_gain_db: 0.0
-  # The bundled theme is already mastered with headroom (mean around -21 dB),
-  # so -10 dB keeps it audible under the narrator without masking speech.
-  # Raise toward 0 dB for a more prominent bed; lower it for a quieter one.
-  music_gain_db: -10.0
+  # The Miromax theme is mastered hot (-13 LUFS, -0.1 dBTP), so -14 dB puts
+  # the ducked bed roughly where the original theme sat at -10 dB. Raise toward
+  # -10 dB for a more prominent bed; lower toward -17 dB for a quieter one.
+  music_gain_db: -14.0
   ducking:
     threshold: 0.03
     ratio: 12
