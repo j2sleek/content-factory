@@ -338,6 +338,32 @@ class MainTests(unittest.TestCase):
         self.assertIn("Destination:", text)
         self.assertIn("MEGA_PASSWORD: not set", text)
 
+    def test_list_dry_run_prints_lsf_command(self):
+        output = StringIO()
+        with redirect_stdout(output):
+            code = upload_mega.main(["--list", "--dry-run"])
+        self.assertEqual(code, 0)
+        self.assertIn("rclone lsf", output.getvalue())
+        self.assertIn("--dirs-only", output.getvalue())
+
+    def test_delete_requires_a_subfolder(self):
+        output = StringIO()
+        with redirect_stdout(output):
+            code = upload_mega.main(["--delete", "--dry-run"])
+        self.assertEqual(code, 1)
+        self.assertIn("--subfolder", output.getvalue())
+
+    def test_delete_dry_run_prints_purge_command(self):
+        output = StringIO()
+        with redirect_stdout(output):
+            code = upload_mega.main(
+                ["--delete", "--subfolder", "minicor-old", "--dry-run"]
+            )
+        self.assertEqual(code, 0)
+        text = output.getvalue()
+        self.assertIn("rclone purge", text)
+        self.assertIn("minicor-old", text)
+
 
 if __name__ == "__main__":
     unittest.main()

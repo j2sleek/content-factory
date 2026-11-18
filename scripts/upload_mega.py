@@ -388,6 +388,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Show rclone, source, destination, and credential status without uploading.",
     )
     parser.add_argument(
+        "--list",
+        action="store_true",
+        dest="list_remote",
+        help="List the company folders under the remote path.",
+    )
+    parser.add_argument(
+        "--delete",
+        action="store_true",
+        help="Purge the folder named by --subfolder instead of uploading.",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Print the rclone command without uploading or reading credentials.",
@@ -407,6 +418,71 @@ def log_failure(message: str) -> None:
         print(f"::warning title=MEGA upload failed::{message}", flush=True)
 
 
+def _remote_env() -> Dict[str, str]:
+    """Build the rclone environment for a non-upload MEGA command."""
+    twofa = os.environ.get("MEGA_2FA", "").strip()
+    twofa_secret = os.environ.get("MEGA_2FA_SECRET", "").strip()
+    env = build_rclone_env(
+        os.environ.get("MEGA_EMAIL", ""),
+        password=os.environ.get("MEGA_PASSWORD", ""),
+        password_obscured=os.environ.get("MEGA_PASSWORD_OBSCURED", ""),
+        twofa=twofa,
+    )
+    if not twofa and twofa_secret:
+        env["RCLONE_CONFIG_MEGA_2FA"] = generate_totp(twofa_secret)
+        log("Generated a fresh MEGA 2FA code from MEGA_2FA_SECRET.")
+    return env
+
+
+def list_remote(args: argparse.Namespace) -> int:
+    """List the company folders under the configured MEGA path."""
+    destination = remote_target(args.remote, args.subfolder)
+    command = [
+        rclone_binary(),
+        "lsf",
+        destination,
+        "--dirs-only",
+        "--config",
+        "/dev/null",
+    ]
+    if args.dry_run:
+        log(f"Dry run: {shlex.join(command)}")
+        return 0
+    log(f"Listing {destination}")
+    result = subprocess.run(command, env=_remote_env(), check=False)
+    if result.returncode != 0:
+        raise MegaUploadError(
+            f"rclone lsf failed with exit {result.returncode}. Check the log above."
+        )
+    return 0
+
+
+def delete_remote(args: argparse.Namespace) -> int:
+    """Purge one company folder from MEGA."""
+    if not args.subfolder.strip():
+        raise MegaUploadError("--delete requires --subfolder naming the folder to purge.")
+    destination = remote_target(args.remote, args.subfolder)
+    command = [
+        rclone_binary(),
+        "purge",
+        destination,
+        "--config",
+        "/dev/null",
+        "--verbose",
+    ]
+    if args.dry_run:
+        log(f"Dry run: {shlex.join(command)}")
+        return 0
+    log(f"Purging {destination}")
+    result = subprocess.run(command, env=_remote_env(), check=False)
+    if result.returncode != 0:
+        raise MegaUploadError(
+            f"rclone purge failed with exit {result.returncode}. Check the log above."
+        )
+    log("MEGA folder removed.")
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -414,6 +490,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         if args.check:
             return check_environment(args)
+        if args.list_remote:
+            return list_remote(args)
+        if args.delete:
+            return delete_remote(args)
         return run_upload(args)
     except MegaUploadError as exc:
         log_failure(str(exc))

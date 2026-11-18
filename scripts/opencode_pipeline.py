@@ -196,6 +196,8 @@ def run_opencode_json(
                         f"  -> {label}: dropping {len(entries) - len(kept)} script(s) "
                         "that still failed quality checks"
                     )
+                    for entry_id, issues in failures:
+                        print(f"     dropped {entry_id}: {'; '.join(issues)}")
                     return kept
                 print(f"  -> {label}: accepted partial response ({reason})")
                 return entries
@@ -584,10 +586,25 @@ def main():
             targets.append(d)
         # If only_new but nothing recent, skip (don't process old backlog)
         print(f"Found {len(targets)} deals needing AI normalization/research")
+        nr = []
         if targets:
             nr = stage_normalize_research(targets[:15])  # limit for safety/cost
             apply_normalization(nr)
             write_json('/tmp/pipeline_nr_results.json', nr)
+        if regenerate:
+            refreshed = {
+                str(r.get('canonical_company_name', '')).strip().lower()
+                for r in nr
+                if r.get('include')
+            }
+            missing = sorted(regenerate - refreshed)
+            if missing:
+                print(
+                    "ERROR: research did not refresh these companies: "
+                    + ", ".join(missing)
+                    + ". Refusing to rewrite scripts or re-voice stale data."
+                )
+                return 1
     
     if stage in ('all', 'script', 'generate'):
         try:
@@ -639,4 +656,4 @@ def main():
     print("Done.")
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

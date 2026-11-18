@@ -1,0 +1,64 @@
+name: MEGA Cleanup
+
+# Maintenance tool for the MEGA audio archive. Use it to list the archived
+# company folders, or to remove one stale folder (for example when a deal was
+# re-ingested under a new ID and the slug changed, leaving an old mix behind).
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'What to do'
+        required: true
+        default: 'list'
+        type: choice
+        options:
+          - list
+          - delete
+      slug:
+        description: 'Folder to delete (e.g. minicor-6c2a6832)'
+        required: false
+        default: ''
+      confirm:
+        description: 'Type DELETE to confirm a delete'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install rclone
+        run: bash scripts/install_rclone.sh
+
+      - name: List or delete
+        env:
+          MEGA_EMAIL: ${{ secrets.MEGA_EMAIL }}
+          MEGA_PASSWORD: ${{ secrets.MEGA_PASSWORD }}
+          MEGA_PASSWORD_OBSCURED: ${{ secrets.MEGA_PASSWORD_OBSCURED }}
+          MEGA_2FA: ${{ secrets.MEGA_2FA }}
+          MEGA_2FA_SECRET: ${{ secrets.MEGA_2FA_SECRET }}
+          MEGA_REMOTE_PATH: ${{ vars.MEGA_REMOTE_PATH }}
+        run: |
+          set -euo pipefail
+          ACTION="${{ inputs.action }}"
+          SLUG="${{ inputs.slug }}"
+          if [ "$ACTION" = "list" ]; then
+            python3 scripts/upload_mega.py --list
+            exit 0
+          fi
+          if [ "${{ inputs.confirm }}" != "DELETE" ]; then
+            echo "::error::Set confirm to DELETE to remove a folder."
+            exit 1
+          fi
+          case "$SLUG" in
+            ""|*/*|*..*)
+              echo "::error::A single folder name is required in slug."
+              exit 1
+              ;;
+          esac
+          python scripts/upload_mega.py --delete --subfolder "$SLUG"
