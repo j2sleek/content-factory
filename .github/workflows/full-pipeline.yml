@@ -102,9 +102,10 @@ jobs:
           command -v ffmpeg >/dev/null || (apt-get update && apt-get install -y ffmpeg)
           ARGS=(--from-sheet --limit 3 --only-missing --update-sheet)
           if [ -n "${REGENERATE_COMPANIES:-}" ]; then
-            # A regenerated script needs new audio, and the sheet already marks
-            # the old row as ready.
-            ARGS=(--from-sheet --limit 10 --force --only "$REGENERATE_COMPANIES" --update-sheet)
+            # The rewrite clears Audio Status only for the rows it updated, so
+            # rendering without --force re-voices exactly those companies. A
+            # failed rewrite keeps its old status and is not re-voiced.
+            ARGS=(--from-sheet --limit 10 --only "$REGENERATE_COMPANIES" --update-sheet)
           fi
           python scripts/voiceover.py "${ARGS[@]}"
 
