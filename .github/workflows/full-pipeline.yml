@@ -127,12 +127,9 @@ jobs:
         run: |
           bash scripts/install_rclone.sh
           . venv/bin/activate
-          MEGA_ARGS=(--source output/audio)
-          if [ -n "${REGENERATE_COMPANIES:-}" ]; then
-            # Re-rendered audio must replace the previous MEGA copy.
-            MEGA_ARGS+=(--no-ignore-existing)
-          fi
-          python scripts/upload_mega.py "${MEGA_ARGS[@]}"
+          # output/audio only holds the episodes rendered in this run, so a
+          # same-named remote file is always stale and must be replaced.
+          python scripts/upload_mega.py --source output/audio --no-ignore-existing
 
       - name: Commit generated artifacts
         run: |

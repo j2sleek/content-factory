@@ -260,6 +260,17 @@ def stage_generate_scripts(deals, batch_size=5):
         channel_prompt, ensure_ascii=False, indent=2
     )
     scripts = []
+    gaps = []
+    for deal in deals:
+        deal_name = str(deal.get('Startup Name') or '').strip()
+        if not deal_name:
+            continue
+        if not str(deal.get('Founders') or '').strip() or not str(deal.get('Lead Investor') or '').strip():
+            gaps.append(deal_name)
+    if gaps:
+        print(
+            "  -> research gaps (no founder or lead investor): " + ", ".join(gaps)
+        )
     for i in range(0, len(deals), batch_size):
         batch = deals[i:i+batch_size]
         payload = json.dumps({"deals": batch}, ensure_ascii=False)
@@ -550,19 +561,25 @@ def main():
             }
         except Exception:
             scripted_companies = set()
+        regenerate = {
+            part.strip().lower()
+            for part in os.environ.get('REGENERATE_COMPANIES', '').split(',')
+            if part.strip()
+        }
         targets = []
         for d in deals:
             name = str(d.get('Startup Name','')).strip()
+            is_regenerate = bool(name) and name.lower() in regenerate
             needs_name = (not name or name.lower() in ['normalized','one of africa'] or len(name) > 40 or 'shakes up' in name.lower())
             has_title_research = bool(
                 str(d.get('Company Awareness','')).strip()
                 and str(d.get('Recommended Title Formula','')).strip()
             )
-            if not needs_name and has_title_research:
+            if not needs_name and has_title_research and not is_regenerate:
                 continue
-            if name and name.lower() in scripted_companies:
+            if name and name.lower() in scripted_companies and not is_regenerate:
                 continue
-            if only_new and not _is_recent(d.get('Normalized At'), hours=72):
+            if only_new and not is_regenerate and not _is_recent(d.get('Normalized At'), hours=72):
                 continue
             targets.append(d)
         # If only_new but nothing recent, skip (don't process old backlog)

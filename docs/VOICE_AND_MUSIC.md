@@ -208,9 +208,10 @@ python3 scripts/voiceover.py --from-sheet --force --only Minicor,OmniRetail --up
 
 `--force` re-renders rows the sheet marks ready and overwrites the local mix.
 The workflow equivalent is **Actions → Full Pipeline → Run workflow** with
-`regenerate` set to `Minicor,OmniRetail`; that also rewrites the scripts, clears
-their old `Audio *` columns, and re-uploads the new mixes to MEGA with
-`--no-ignore-existing`.
+`regenerate` set to `Minicor,OmniRetail`; that re-runs research, rewrites the
+scripts, clears their old `Audio *` columns, re-voices, and replaces the MEGA
+copy (`output/audio` only ever contains the current run's episodes, so the
+upload always overwrites).
 
 ## 7. Music options
 

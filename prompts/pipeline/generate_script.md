@@ -72,6 +72,10 @@ contain at least one detail that only applies to this company. Use the researche
   total raised to date, valuation only if verified.
 - **Use of funds**: the specific stated plan (`open two clinics in Accra`,
   `hire 40 engineers`, `extend its lending book in Kenya`), not a generic growth list.
+- **If a fact is missing, omit it.** Never write a sentence about what is missing
+  ("details about the lead investor were not disclosed"). Use those words for
+  another verified fact instead. At most one sentence may mention an undisclosed
+  detail, and only when the absence is itself newsworthy.
 
 ### Structure (vary the order to fit the facts, never fill a slot with filler)
 1. Open on the funding fact: company, amount, round, and the single most newsworthy detail.

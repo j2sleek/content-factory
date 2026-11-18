@@ -102,6 +102,33 @@ class ValidateScriptTests(unittest.TestCase):
         issues = validate_script({"voiceover_script": build_script(sentences)}, DEAL)
         self.assertTrue(any("placeholder" in issue for issue in issues))
 
+    def test_meta_sentence_about_missing_facts_is_rejected(self):
+        sentences = GOOD_SENTENCES + [
+            "Details about the lead investor were not disclosed in the available information."
+        ]
+        issues = validate_script({"voiceover_script": build_script(sentences)}, DEAL)
+        self.assertTrue(any("missing facts" in issue for issue in issues))
+
+    def test_templated_closer_is_rejected(self):
+        for closer in (
+            "Minicor now moves forward with a larger engineering team.",
+            "The company enters this next phase with fresh capital.",
+        ):
+            issues = validate_script(
+                {"voiceover_script": build_script(GOOD_SENTENCES + [closer])}, DEAL
+            )
+            self.assertTrue(
+                any("templated closer" in issue for issue in issues), closer
+            )
+
+    def test_multiple_missing_fact_sentences_are_rejected(self):
+        sentences = GOOD_SENTENCES + [
+            "The valuation was not disclosed.",
+            "Customer numbers were not specified.",
+        ]
+        issues = validate_script({"voiceover_script": build_script(sentences)}, DEAL)
+        self.assertTrue(any("missing information" in issue for issue in issues))
+
 
 class HelperTests(unittest.TestCase):
     def test_split_names_handles_commas_and_and(self):

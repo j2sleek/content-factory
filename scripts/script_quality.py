@@ -35,6 +35,11 @@ BANNED_PATTERNS = (
     (r"\ba group of (?:investors|backers)\b", "vague investor reference"),
     (r"\bleverag(?:e|es|ing) (?:technology|its platform)\b", "filler phrase"),
     (r"revolutioni[sz]", "hype language"),
+    (r"not (?:disclosed|specified) in the available information", "meta sentence about missing facts"),
+    (r"in the available information", "meta sentence about missing facts"),
+    (r"details about .{0,60}(?:were|was) not (?:disclosed|specified)", "meta sentence about missing facts"),
+    (r"enters this next phase", "templated closer"),
+    (r"now moves forward", "templated closer"),
     (r"the company (?:aims|plans|seeks) to", "filler sentence opener"),
     (r"\?\?\?", "unresolved placeholder"),
     (r"\[[^\]]{1,40}\]", "unresolved placeholder"),
@@ -164,6 +169,17 @@ def validate_script(entry: Dict[str, Any], deal: Dict[str, Any]) -> List[str]:
         if first == second:
             issues.append(f"two consecutive sentences start with '{first}'")
             break
+
+    missing_fact_sentences = re.findall(
+        r"[^.]*\b(?:not disclosed|not specified|did not disclose|undisclosed)\b[^.]*\.",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if len(missing_fact_sentences) > 1:
+        issues.append(
+            "more than one sentence is about missing information; drop them and "
+            "use the space for verified facts"
+        )
 
     return issues
 

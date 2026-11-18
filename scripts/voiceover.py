@@ -315,6 +315,8 @@ def load_records(args: argparse.Namespace) -> List[Dict[str, Any]]:
 
     if args.name:
         unique = unique[:1]
+    for record in unique:
+        record["slug"] = slugify(args.name) if args.name else _record_slug(record)
     if args.only:
         wanted = {value.strip().lower() for value in args.only.split(",") if value.strip()}
         unique = [
@@ -330,8 +332,6 @@ def load_records(args: argparse.Namespace) -> List[Dict[str, Any]]:
     limit = 0 if args.all else max(1, int(args.limit or 1))
     if limit:
         unique = unique[:limit]
-    for record in unique:
-        record["slug"] = slugify(args.name) if args.name else _record_slug(record)
     return unique
 
 

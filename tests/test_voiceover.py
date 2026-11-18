@@ -21,6 +21,7 @@ from scripts.voiceover import (
     ensure_bundled_music,
     ffprobe_duration,
     load_config,
+    load_records,
     process_record,
 )
 
@@ -98,6 +99,65 @@ class VoiceoverConfigTests(unittest.TestCase):
         target = _music_target_seconds(90.0, config)
         self.assertGreaterEqual(target, 94.0)
         self.assertLessEqual(target, 600.0)
+
+
+class LoadRecordsTests(unittest.TestCase):
+    def _args(self, **overrides):
+        values = {
+            "text": None,
+            "text_file": None,
+            "input_json": None,
+            "from_sheet": True,
+            "name": None,
+            "only": None,
+            "force": False,
+            "limit": 1,
+            "all": False,
+        }
+        values.update(overrides)
+        return argparse.Namespace(**values)
+
+    def _rows(self):
+        return [
+            {
+                "Startup": "Minicor",
+                "Deal ID": "deal-1",
+                "Voiceover Script": "A" * 80,
+                "Audio Status": "ready",
+            },
+            {
+                "Startup": "OmniRetail",
+                "Deal ID": "deal-2",
+                "Voiceover Script": "B" * 80,
+                "Audio Status": "ready",
+            },
+        ]
+
+    def test_ready_rows_are_skipped_without_force(self):
+        with mock.patch("scripts.pipeline_io.read_sheet", return_value=self._rows()):
+            with self.assertRaises(Exception):
+                load_records(self._args())
+
+    def test_force_includes_ready_rows(self):
+        with mock.patch("scripts.pipeline_io.read_sheet", return_value=self._rows()):
+            records = load_records(self._args(force=True, limit=2))
+        self.assertEqual({r["name"] for r in records}, {"Minicor", "OmniRetail"})
+
+    def test_only_filters_by_name_before_limit(self):
+        with mock.patch("scripts.pipeline_io.read_sheet", return_value=self._rows()):
+            records = load_records(
+                self._args(force=True, only="omniretail", limit=1)
+            )
+        self.assertEqual([r["name"] for r in records], ["OmniRetail"])
+        self.assertTrue(records[0]["slug"].startswith("omniretail-"))
+
+    def test_only_accepts_slugs(self):
+        slug = _record_slug(
+            {"name": "Minicor", "deal_id": "deal-1", "text": "A" * 80}
+        )
+        with mock.patch("scripts.pipeline_io.read_sheet", return_value=self._rows()):
+            records = load_records(self._args(force=True, only=slug, limit=1))
+        self.assertEqual([r["name"] for r in records], ["Minicor"])
 
 
 @unittest.skipUnless(
