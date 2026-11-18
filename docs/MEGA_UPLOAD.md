@@ -146,6 +146,17 @@ Or run **Actions → ElevenLabs Audio Test → Run workflow**. When the MEGA
 secrets are present, that manual workflow uploads its output under
 `<MEGA_REMOTE_PATH>/test/<slug>/`.
 
+## Backfill audio from an earlier run
+
+A run that rendered audio before the MEGA secrets existed keeps its mixes in
+the `voiceovers-<run_id>` artifact. Archive them without paying for another
+ElevenLabs generation:
+
+**Actions → Backfill Audio to MEGA → Run workflow**, with the run ID that owns
+the artifact (for example `44109696772`). It downloads
+`voiceovers-<run_id>` and uploads it to `<MEGA_REMOTE_PATH>/<slug>/`, using the
+same five-file include list. Leave `subfolder` empty for production.
+
 The first production upload happens on the next full pipeline run after the
 secrets are added. The step is skipped when `MEGA_EMAIL` and a password are not
 configured.
