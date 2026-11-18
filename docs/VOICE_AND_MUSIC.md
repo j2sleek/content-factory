@@ -192,6 +192,26 @@ The mix has a 600 ms voice delay, a 2 s tail, a 1.5 s fade-in, and a 3 s fade-ou
 AUDIO_MUSIC_GAIN_DB=-10 python3 scripts/voiceover.py --from-sheet --limit 1
 ```
 
+### Re-rendering after a theme change
+
+`metadata.json` records `music.theme_source` and `music.theme_sha256`, so every
+mix states which bed it used. The runner logs the same identity on the
+`Music bed:` line.
+
+Rendering respects the sheet: rows whose `Audio Status` is `ready` are skipped,
+so a normal run never re-bills an episode. To re-voice a specific set of
+episodes after changing the theme:
+
+```bash
+python3 scripts/voiceover.py --from-sheet --force --only Minicor,OmniRetail --update-sheet
+```
+
+`--force` re-renders rows the sheet marks ready and overwrites the local mix.
+The workflow equivalent is **Actions → Full Pipeline → Run workflow** with
+`regenerate` set to `Minicor,OmniRetail`; that also rewrites the scripts, clears
+their old `Audio *` columns, and re-uploads the new mixes to MEGA with
+`--no-ignore-existing`.
+
 ## 7. Music options
 
 ### 7.1 Eleven Music (opt-in when the plan supports it)

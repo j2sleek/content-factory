@@ -79,9 +79,10 @@ class VoiceoverConfigTests(unittest.TestCase):
             config["music"]["fallback_file"] = str(Path(temp) / "missing-theme.mp3")
             destination = Path(temp) / "music.mp3"
             with mock.patch("scripts.voiceover.log") as log:
-                result = ensure_bundled_music(config, destination)
+                result, source = ensure_bundled_music(config, destination)
             self.assertEqual(result, destination)
             original = Path("assets/audio/ledger-theme-96s.mp3").resolve()
+            self.assertEqual(source.resolve(), original)
             self.assertEqual(destination.read_bytes(), original.read_bytes())
             self.assertIn("using ledger-theme-96s.mp3", log.call_args.args[0])
 
@@ -129,6 +130,7 @@ class VoiceoverIntegrationTests(unittest.TestCase):
                 provider="local",
                 output_dir=temp,
                 only_missing=False,
+                force=False,
                 dry_run=False,
                 no_music=False,
                 music_file=None,
@@ -151,6 +153,10 @@ class VoiceoverIntegrationTests(unittest.TestCase):
             self.assertEqual(metadata["music"]["provider"], "bundled")
             self.assertEqual(metadata["tts"]["provider"], "local")
             self.assertEqual(metadata["mix"]["music_gain_db"], -14.0)
+            self.assertTrue(
+                metadata["music"]["theme_source"].endswith("ledger-theme-miromax-loop.mp3")
+            )
+            self.assertEqual(len(metadata["music"]["theme_sha256"]), 64)
             self.assertTrue(metadata["files"]["mix_mp3"])
             self.assertTrue(metadata["files"]["script_txt"])
 

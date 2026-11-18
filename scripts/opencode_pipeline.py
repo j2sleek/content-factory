@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from scripts.pipeline_io import read_sheet, get_client, write_json, ensure_columns
+from scripts.script_quality import format_feedback, validate_script
 from scripts.title_utils import (
     TITLE_FORMULAS,
     build_seo_title,
@@ -127,13 +128,22 @@ def _expected_ids(items):
     return ids
 
 
-def run_opencode_json(prompt, required_key, expected_ids, timeout, label, debug_path):
+def run_opencode_json(
+    prompt,
+    required_key,
+    expected_ids,
+    timeout,
+    label,
+    debug_path,
+    validate=None,
+):
     """Run opencode, validate its JSON, and retry once with a correction.
 
-    Opencode owns the research and wording. This helper only checks that the
-    response is parseable and covers every input ID. A single corrective retry
-    handles truncated, malformed, or incomplete model output without silently
-    falling back to deterministic copy.
+    Opencode owns the research and wording. This helper checks that the
+    response is parseable, covers every input ID, and (when ``validate`` is
+    supplied) passes the deterministic quality checks. A single corrective
+    retry carries the exact problems back to the model; scripts that still fail
+    are dropped rather than voiced.
     """
     attempt_prompt = prompt
     last_out = ''
@@ -146,22 +156,52 @@ def run_opencode_json(prompt, required_key, expected_ids, timeout, label, debug_
         obj = extract_json(out)
         entries = obj.get(required_key) if isinstance(obj, dict) else None
         if isinstance(entries, list) and entries:
+            entries = [entry for entry in entries if isinstance(entry, dict)]
             got_ids = {
                 str(entry.get('id') or entry.get('deal_id') or entry.get('ID') or '').strip()
                 for entry in entries
-                if isinstance(entry, dict)
             }
             missing = [item_id for item_id in expected_ids if item_id not in got_ids]
-            if not missing:
+            failures = []
+            if validate:
+                for entry in entries:
+                    issues = validate(entry)
+                    if issues:
+                        failures.append(
+                            (
+                                str(entry.get('id') or entry.get('deal_id') or '?'),
+                                issues,
+                            )
+                        )
+            if not missing and not failures:
                 return entries
-            reason = f"missing required IDs: {', '.join(missing[:10])}"
+            if missing:
+                reason = f"missing required IDs: {', '.join(missing[:10])}"
+            else:
+                reason = (
+                    f"{len(failures)} entr"
+                    f"{'y' if len(failures) == 1 else 'ies'} failed quality checks"
+                )
             # On the retry, keep a partial batch rather than discarding every
             # valid result. Missing deals will be picked up on the next run.
             if attempt == 2:
+                if failures:
+                    bad_ids = {entry_id for entry_id, _ in failures}
+                    kept = [
+                        entry
+                        for entry in entries
+                        if str(entry.get('id') or entry.get('deal_id') or '?') not in bad_ids
+                    ]
+                    print(
+                        f"  -> {label}: dropping {len(entries) - len(kept)} script(s) "
+                        "that still failed quality checks"
+                    )
+                    return kept
                 print(f"  -> {label}: accepted partial response ({reason})")
                 return entries
         else:
             reason = f"missing or empty '{required_key}' array"
+            failures = []
 
         print(f"  -> {label}: invalid response (code {code}): {reason}")
         if attempt == 1:
@@ -173,6 +213,8 @@ def run_opencode_json(prompt, required_key, expected_ids, timeout, label, debug_
                 + "Include exactly one entry for every input ID. "
                 + "Do not add commentary, markdown fences, or explanations."
             )
+            if failures:
+                attempt_prompt += "\n\n" + format_feedback(failures)
 
     if debug_path:
         write_json(debug_path, {'out': last_out[:12000], 'expected_ids': expected_ids})
@@ -229,6 +271,14 @@ def stage_generate_scripts(deals, batch_size=5):
             + "\n\nReturn only the JSON output."
         )
         print(f"Generating scripts batch {i//batch_size + 1} ({len(batch)} deals)...")
+        deals_by_id = {
+            str(deal.get('ID') or deal.get('id') or '').strip(): deal for deal in batch
+        }
+
+        def validate(entry, deals_by_id=deals_by_id):
+            deal_id = str(entry.get('id') or entry.get('deal_id') or '').strip()
+            return validate_script(entry, deals_by_id.get(deal_id, {}))
+
         batch_scripts = run_opencode_json(
             full_prompt,
             required_key='scripts',
@@ -236,6 +286,7 @@ def stage_generate_scripts(deals, batch_size=5):
             timeout=600,
             label=f"script batch {i//batch_size + 1}",
             debug_path=f'/tmp/opencode_script_fail_{i}.json',
+            validate=validate,
         )
         if batch_scripts:
             scripts.extend(batch_scripts)
@@ -314,6 +365,11 @@ def write_scripts(script_results, deals=None):
     client, sheet_id = get_client()
     ss = client.open_by_key(sheet_id)
     channel = load_channel_metadata()
+    regenerate = {
+        part.strip().lower()
+        for part in os.environ.get('REGENERATE_COMPANIES', '').split(',')
+        if part.strip()
+    }
     deals_by_id = {}
     deals_by_name = {}
     for deal in deals or []:
@@ -327,17 +383,35 @@ def write_scripts(script_results, deals=None):
     try:
         ws = ss.worksheet('shorts_scripts')
         ensure_columns(ws, SHORTS_COLUMNS)
+        headers = ws.row_values(1)
         existing = ws.get_all_records()
-        existing_companies = {str(r.get('Startup','')).strip().lower() for r in existing if r.get('Startup')}
+        row_by_company = {
+            str(r.get('Startup', '')).strip().lower(): idx + 2
+            for idx, r in enumerate(existing)
+            if r.get('Startup')
+        }
+        existing_companies = set(row_by_company)
         existing_ids = {str(r.get('Deal ID','')).strip() for r in existing if r.get('Deal ID')}
         existing_titles = {str(r.get('YouTube Title','')).strip().lower() for r in existing if r.get('YouTube Title')}
+        if regenerate:
+            # A regenerated company keeps its own row, so its current title must
+            # not block the new one as a duplicate.
+            existing_titles -= {
+                str(r.get('YouTube Title', '')).strip().lower()
+                for r in existing
+                if str(r.get('Startup', '')).strip().lower() in regenerate
+                and r.get('YouTube Title')
+            }
     except:
         ws = ss.add_worksheet('shorts_scripts', 1000, max(len(SHORTS_COLUMNS), 15))
         ws.append_row(SHORTS_COLUMNS)
+        headers = list(SHORTS_COLUMNS)
+        row_by_company = {}
         existing_companies = set()
         existing_ids = set()
         existing_titles = set()
     count = 0
+    updated = 0
     seen_companies = set()
     seen_titles = set()
     for s in script_results:
@@ -349,8 +423,12 @@ def write_scripts(script_results, deals=None):
             continue
         key = name.lower()
         deal_id = str(s.get('id',''))
-        # Skip duplicates (one script per company) and already existing
-        if key in seen_companies or key in existing_companies or deal_id in existing_ids:
+        is_regenerate = key in regenerate and key in row_by_company
+        # Skip duplicates (one script per company) and already existing rows,
+        # unless this company was explicitly queued for regeneration.
+        if key in seen_companies:
+            continue
+        if not is_regenerate and (key in existing_companies or deal_id in existing_ids):
             continue
 
         # Prefer the normalized sheet row for deterministic fallback metadata.
@@ -409,7 +487,7 @@ def write_scripts(script_results, deals=None):
 
         seen_companies.add(key)
         seen_titles.add(title.lower())
-        ws.append_row([
+        values = [
             deal_id, name, 'shorts', '',
             script, s.get('caption',''),
             hashtags,
@@ -418,10 +496,22 @@ def write_scripts(script_results, deals=None):
             s.get('estimated_duration_seconds', 90),
             'ready', datetime.now(timezone.utc).isoformat(),
             title, description, formula,
-        ])
-        count += 1
-    print(f"Wrote {count} new scripts (skipped duplicates/existing)")
-    return count
+        ]
+        if is_regenerate:
+            row = row_by_company[key]
+            for offset, value in enumerate(values, start=1):
+                if offset <= len(headers):
+                    ws.update_cell(row, offset, value)
+            # A new script invalidates the old audio.
+            for column in ('Audio Path', 'Audio Status', 'Audio Generated At'):
+                if column in headers:
+                    ws.update_cell(row, headers.index(column) + 1, '')
+            updated += 1
+        else:
+            ws.append_row(values)
+            count += 1
+    print(f"Wrote {count} new scripts, regenerated {updated} (skipped duplicates/existing)")
+    return count + updated
 
 def _is_recent(normalized_at, hours=48):
     if not normalized_at:
@@ -492,6 +582,11 @@ def main():
             existing_companies = {str(r.get('Startup','')).strip().lower() for r in existing_scripts if r.get('Startup')}
         except:
             existing_companies = set()
+        regenerate = {
+            part.strip().lower()
+            for part in os.environ.get('REGENERATE_COMPANIES', '').split(',')
+            if part.strip()
+        }
         # Only valid deals, deduped by company name, skip companies that already have scripts
         valid = []
         seen = set()
@@ -500,14 +595,24 @@ def main():
             if not name or name.lower() in ['normalized','one of africa',''] or not d.get('Amount'):
                 continue
             key = name.lower()
-            if key in seen or key in existing_companies:
+            is_regenerate = key in regenerate
+            if key in seen or (key in existing_companies and not is_regenerate):
                 continue
             # If only_new, prefer recently normalized deals
-            if only_new and not _is_recent(d.get('Normalized At'), hours=72) and existing_companies:
+            if (
+                only_new
+                and not _is_recent(d.get('Normalized At'), hours=72)
+                and existing_companies
+                and not is_regenerate
+            ):
                 # if we already have scripts in the system, only add recent ones
                 continue
             seen.add(key)
             valid.append(d)
+        if regenerate:
+            found = {str(d.get('Startup Name', '')).strip().lower() for d in valid}
+            for missing_name in sorted(regenerate - found):
+                print(f"  -> regenerate target not found in normalized_deals: {missing_name}")
         print(f"Found {len(valid)} new valid deals for script generation (deduped, excluding existing)")
         if valid:
             scripts = stage_generate_scripts(valid[:10])

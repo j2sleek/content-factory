@@ -55,16 +55,53 @@ If the required fact for a formula is missing, fall back to the next formula tha
 ## Script style (match this exactly in tone/structure)
 - Third-person, news anchor style. Objective and factual.
 - No hooks like "here's why it matters", no questions, no CTAs ("follow for more"), no contractions.
-- Example structure:
-  1. "[Company] has raised [amount] in its [round] funding round[, bringing its valuation to X]."
-  2. "The round was led by [Lead Investor], with participation from [Investors], and others." (if known)
-  3. "Founded in [year] by [Founders], [Company] is [what it does]." / "[Company] is a [location]-based [type] company that..."
-  4. Additional factual context (product, market, traction if verified).
-  5. "The funding will support..." / "The company aims to..." (only if supported by facts)
-  6. Brief closing factual statement.
-- **90 seconds** target (~200–230 words, clear pacing for voiceover).
-- Use only verified facts from the provided data. Omit unknown details gracefully (do not invent founders, valuation, investors).
-- Write numbers naturally for speech ("$3.8 million", "Series A").
+
+### Specificity is the job
+A script that could describe any other startup is a failed script. Every paragraph must
+contain at least one detail that only applies to this company. Use the researched fields:
+
+- **Founders**: name every founder you have, with role and background
+  (`co-founder and chief executive`, `co-founder and chief technology officer`,
+  `former payments lead at ...`). Never write "founded by a team of entrepreneurs".
+- **Investors**: name the lead investor and every participating investor you have.
+  Name the fund partner only when the research supplies one. Never write "and others",
+  "several investors", or "a group of backers" when names exist.
+- **Company**: what it actually sells, to whom, in which cities or countries, since when,
+  and any verified traction (customers, volume, licences, partnerships).
+- **Round mechanics**: amount, currency, round name, what it is priced on if known,
+  total raised to date, valuation only if verified.
+- **Use of funds**: the specific stated plan (`open two clinics in Accra`,
+  `hire 40 engineers`, `extend its lending book in Kenya`), not a generic growth list.
+
+### Structure (vary the order to fit the facts, never fill a slot with filler)
+1. Open on the funding fact: company, amount, round, and the single most newsworthy detail.
+2. Who the company is and who runs it, with concrete background.
+3. The investors, and why this investor set is notable for this company or market.
+4. What the company does, with specifics: product, customers, geography, traction.
+5. What the money is for, tied to the company's own stated plan.
+6. Close on the next verifiable milestone or the competitive context.
+
+### Banned language
+Never use these, or close variants:
+- "This funding round highlights continued investor confidence in ... business model and its potential for growth."
+- "The funding will support the company's efforts to scale its platform, expand its operations, and reach more customers across its target markets."
+- "positions the company for growth", "poised for expansion", "well-positioned to capitalise"
+- "signals strong investor confidence", "underscores investor confidence", "reflects growing demand"
+- "aims to revolutionise", "game-changer", "disrupt", "leveraging technology"
+- "the company aims to", "the company plans to", "the company seeks to" as a whole sentence
+- "and others", "several investors", "a group of investors" when named investors exist
+- Any sentence that would still be true if you swapped in a different company name.
+
+### Voice and rhythm
+- **200–230 words, 14–18 sentences.** Do not pad to reach the count; add facts instead.
+- Vary sentence length: mix short declaratives with one or two longer explanatory sentences.
+- Do not start three sentences in a row the same way, and do not reuse a sentence opening
+  from another script in the same batch.
+- Read it aloud in your head: no tongue-twisters, no stacked clauses, no acronym piles.
+- Write numbers naturally for speech ("$3.8 million", "Series A", "twenty-four million dollars").
+- Use only verified facts. If founders, investors, or use of funds are missing from the data,
+  say less about them, never invent and never substitute a generic sentence.
+
 - Return **only valid JSON**.
 
 ## ElevenLabs-ready narration rules

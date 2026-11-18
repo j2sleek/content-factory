@@ -15,6 +15,10 @@ on:
         required: false
         default: 'true'
         type: boolean
+      regenerate:
+        description: 'Comma-separated startup names to rewrite and re-voice'
+        required: false
+        default: ''
 
 jobs:
   pipeline:
@@ -34,6 +38,7 @@ jobs:
       MEGA_2FA: ${{ secrets.MEGA_2FA }}
       MEGA_2FA_SECRET: ${{ secrets.MEGA_2FA_SECRET }}
       MEGA_REMOTE_PATH: ${{ vars.MEGA_REMOTE_PATH }}
+      REGENERATE_COMPANIES: ${{ inputs.regenerate }}
       PYTHONPATH: .
     steps:
       - name: Checkout repo
@@ -95,7 +100,13 @@ jobs:
           . venv/bin/activate
           export GOOGLE_SERVICE_ACCOUNT_JSON=service-account.json
           command -v ffmpeg >/dev/null || (apt-get update && apt-get install -y ffmpeg)
-          python scripts/voiceover.py --from-sheet --limit 3 --only-missing --update-sheet
+          ARGS=(--from-sheet --limit 3 --only-missing --update-sheet)
+          if [ -n "${REGENERATE_COMPANIES:-}" ]; then
+            # A regenerated script needs new audio, and the sheet already marks
+            # the old row as ready.
+            ARGS=(--from-sheet --limit 10 --force --only "$REGENERATE_COMPANIES" --update-sheet)
+          fi
+          python scripts/voiceover.py "${ARGS[@]}"
 
       - name: Upload voiceover audio
         if: ${{ always() && env.ELEVENLABS_API_KEY != '' && env.ELEVENLABS_VOICE_ID != '' }}
@@ -116,7 +127,12 @@ jobs:
         run: |
           bash scripts/install_rclone.sh
           . venv/bin/activate
-          python scripts/upload_mega.py --source output/audio
+          MEGA_ARGS=(--source output/audio)
+          if [ -n "${REGENERATE_COMPANIES:-}" ]; then
+            # Re-rendered audio must replace the previous MEGA copy.
+            MEGA_ARGS+=(--no-ignore-existing)
+          fi
+          python scripts/upload_mega.py "${MEGA_ARGS[@]}"
 
       - name: Commit generated artifacts
         run: |

@@ -288,8 +288,14 @@ def load_records(args: argparse.Namespace) -> List[Dict[str, Any]]:
             ) from exc
         for row in reversed(rows):
             record = _record_from_sheet(row)
-            if record:
-                records.append(record)
+            if not record:
+                continue
+            # Respect the sheet: a row marked ready already has audio somewhere
+            # (MEGA/artifact). Only re-render it when the caller asks for it.
+            audio_status = str(row.get("Audio Status") or "").strip().lower()
+            if not args.force and audio_status in {"ready", "complete", "done"}:
+                continue
+            records.append(record)
 
     if not records:
         raise VoiceoverError(
@@ -309,6 +315,18 @@ def load_records(args: argparse.Namespace) -> List[Dict[str, Any]]:
 
     if args.name:
         unique = unique[:1]
+    if args.only:
+        wanted = {value.strip().lower() for value in args.only.split(",") if value.strip()}
+        unique = [
+            record
+            for record in unique
+            if record["slug"].lower() in wanted
+            or str(record.get("name") or "").strip().lower() in wanted
+        ]
+        if not unique:
+            raise VoiceoverError(
+                "No records matched --only: " + ", ".join(sorted(wanted))
+            )
     limit = 0 if args.all else max(1, int(args.limit or 1))
     if limit:
         unique = unique[:limit]
@@ -400,6 +418,17 @@ def _display_path(path: Path) -> str:
         return str(path.resolve().relative_to(ROOT))
     except ValueError:
         return str(path.resolve())
+
+
+def _file_sha256(path: Optional[Path]) -> Optional[str]:
+    """Return the sha256 of a file, or None when it is missing."""
+    if not path or not path.exists():
+        return None
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _post_with_retry(
@@ -592,7 +621,8 @@ def _fallback_music_path(config: Dict[str, Any]) -> Path:
     return resolve_path(config["music"].get("fallback_file") or "")
 
 
-def ensure_bundled_music(config: Dict[str, Any], destination: Path) -> Path:
+def ensure_bundled_music(config: Dict[str, Any], destination: Path) -> Tuple[Path, Path]:
+    """Copy the bundled bed to ``destination`` and return (destination, source)."""
     fallback = _fallback_music_path(config)
     if not fallback.exists():
         # The configured bed is normally the third-party loop edit. If it is
@@ -619,7 +649,7 @@ def ensure_bundled_music(config: Dict[str, Any], destination: Path) -> Path:
     destination.parent.mkdir(parents=True, exist_ok=True)
     if fallback.resolve() != destination.resolve():
         shutil.copy2(fallback, destination)
-    return destination
+    return destination, fallback
 
 
 def _music_target_seconds(voice_duration: float, config: Dict[str, Any]) -> float:
@@ -635,8 +665,8 @@ def eleven_music(
     work_dir: Path,
     *,
     dry_run: bool = False,
-) -> Tuple[Path, str, bool]:
-    """Return (music_path, provider_used, generated)."""
+) -> Tuple[Path, str, bool, Optional[Path]]:
+    """Return (music_path, provider_used, generated, theme_source)."""
     music = config["music"]
     provider = str(music.get("provider") or "elevenlabs").lower()
     target = _music_target_seconds(voice_duration, config)
@@ -647,19 +677,19 @@ def eleven_music(
             f"  [plan] music provider={provider}, target={target:.1f}s, "
             f"model={music.get('model_id')}, fallback={music.get('fallback_file')}"
         )
-        return destination, provider, False
+        return destination, provider, False, _fallback_music_path(config)
 
     if provider == "none":
-        return destination, "none", False
+        return destination, "none", False, None
     if provider == "bundled":
-        ensure_bundled_music(config, destination)
-        return destination, "bundled", False
+        destination, theme_source = ensure_bundled_music(config, destination)
+        return destination, "bundled", False, theme_source
 
     api_key = config.get("_api_key") or ""
     if not api_key:
         log("  ELEVENLABS_API_KEY missing; using bundled theme.")
-        ensure_bundled_music(config, destination)
-        return destination, "bundled", False
+        destination, theme_source = ensure_bundled_music(config, destination)
+        return destination, "bundled", False, theme_source
 
     payload: Dict[str, Any] = {
         "prompt": music.get("prompt") or DEFAULT_CONFIG["music"]["prompt"],
@@ -694,11 +724,11 @@ def eleven_music(
                 )
     if response.status_code != 200:
         log(f"  Eleven Music unavailable ({_api_error(response)}); using bundled theme.")
-        ensure_bundled_music(config, destination)
-        return destination, "bundled", False
+        destination, theme_source = ensure_bundled_music(config, destination)
+        return destination, "bundled", False, theme_source
 
     _write_audio_response(response, destination)
-    return destination, "elevenlabs", True
+    return destination, "elevenlabs", True, None
 
 
 def mix_voice_and_music(
@@ -956,7 +986,7 @@ def local_command_tts(
 def process_record(record: Dict[str, Any], config: Dict[str, Any], args: argparse.Namespace) -> Dict[str, Any]:
     output_dir = resolve_path(args.output_dir or config["outputs"].get("directory") or "output/audio")
     output_dir = output_dir / record["slug"]
-    if args.only_missing and (output_dir / "mix.mp3").exists():
+    if args.only_missing and not args.force and (output_dir / "mix.mp3").exists():
         log(f"Skipping existing mix: {output_dir / 'mix.mp3'}")
         return {"slug": record["slug"], "skipped": True}
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -987,6 +1017,7 @@ def process_record(record: Dict[str, Any], config: Dict[str, Any], args: argpars
         music_path: Optional[Path] = None
         music_provider = "none"
         generated_music = False
+        theme_source: Optional[Path] = None
         if args.no_music:
             music_provider = "none"
         elif args.music_file:
@@ -994,9 +1025,14 @@ def process_record(record: Dict[str, Any], config: Dict[str, Any], args: argpars
             shutil.copy2(resolve_path(args.music_file), music_path)
             music_provider = "file"
         else:
-            music_path, music_provider, generated_music = eleven_music(
+            music_path, music_provider, generated_music, theme_source = eleven_music(
                 voice_duration, config, work_dir
             )
+            if theme_source:
+                log(
+                    f"  Music bed: {theme_source.name} "
+                    f"(sha256 {_file_sha256(theme_source)[:12]})"
+                )
             if music_path and music_path.exists():
                 shutil.copy2(music_path, output_dir / "music.mp3")
                 music_path = output_dir / "music.mp3"
@@ -1043,6 +1079,8 @@ def process_record(record: Dict[str, Any], config: Dict[str, Any], args: argpars
                 "path": _display_path(output_dir / "music.mp3")
                 if (output_dir / "music.mp3").exists()
                 else None,
+                "theme_source": _display_path(theme_source) if theme_source else None,
+                "theme_sha256": _file_sha256(theme_source) if theme_source else None,
             },
             "mix": {
                 "duration_seconds": round(mix_duration, 3),
@@ -1137,6 +1175,15 @@ def build_parser() -> argparse.ArgumentParser:
     source.add_argument("--limit", type=int, default=1, help="Maximum records (default: 1).")
     source.add_argument("--all", action="store_true", help="Process every matching record.")
     source.add_argument("--only-missing", action="store_true", help="Skip records with mix.mp3.")
+    source.add_argument(
+        "--force",
+        action="store_true",
+        help="Re-render records the sheet marks as ready, and overwrite existing mixes.",
+    )
+    source.add_argument(
+        "--only",
+        help="Comma-separated startup names or slugs to render.",
+    )
 
     audio = parser.add_argument_group("audio overrides")
     audio.add_argument("--provider", help="elevenlabs, local, or command.")
@@ -1180,7 +1227,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if not any((args.text, args.text_file, args.input_json, args.from_sheet)):
             parser.error("Choose a script source: --text, --text-file, --input-json, or --from-sheet.")
         records = load_records(args)
-        if args.only_missing:
+        if args.only_missing and not args.force:
             output_root = resolve_path(
                 args.output_dir or config["outputs"].get("directory") or "output/audio"
             )
