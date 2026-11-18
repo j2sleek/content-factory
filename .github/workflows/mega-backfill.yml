@@ -1,0 +1,51 @@
+name: Backfill Audio to MEGA
+
+# Repair path for runs that rendered audio before MEGA credentials existed.
+# The voiceover artifact is still on GitHub, so archive it directly instead of
+# paying for another ElevenLabs generation. Normal runs upload to MEGA inline.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Run ID holding the voiceovers artifact'
+        required: true
+      artifact_name:
+        description: 'Artifact name (default: voiceovers-<run_id>)'
+        required: false
+        default: ''
+      subfolder:
+        description: 'Optional subfolder under the remote path, for example test'
+        required: false
+        default: ''
+
+jobs:
+  backfill:
+    runs-on: self-hosted
+    timeout-minutes: 30
+    env:
+      MEGA_EMAIL: ${{ secrets.MEGA_EMAIL }}
+      MEGA_PASSWORD: ${{ secrets.MEGA_PASSWORD }}
+      MEGA_PASSWORD_OBSCURED: ${{ secrets.MEGA_PASSWORD_OBSCURED }}
+      MEGA_2FA: ${{ secrets.MEGA_2FA }}
+      MEGA_2FA_SECRET: ${{ secrets.MEGA_2FA_SECRET }}
+      MEGA_REMOTE_PATH: ${{ vars.MEGA_REMOTE_PATH }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v5
+
+      - name: Download voiceover artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name || format('voiceovers-{0}', inputs.run_id) }}
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: backfill-audio
+
+      - name: Upload artifact audio to MEGA
+        run: |
+          set -euo pipefail
+          find backfill-audio -maxdepth 2 -type f -name mix.mp3 | sort
+          bash scripts/install_rclone.sh
+          python3 scripts/upload_mega.py \
+            --source backfill-audio \
+            --subfolder "${{ inputs.subfolder }}"
