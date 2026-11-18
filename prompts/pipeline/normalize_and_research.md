@@ -6,6 +6,15 @@ For each input item, decide if it is a **startup/company funding deal** worth co
 ## Rules
 - **No hardcoded assumptions**. Analyze each item on its merits.
 - **Use web search** to verify: canonical company name, founders, founding year, headquarters, what the company does, lead/participating investors, amount, round, valuation, total funding, and what the capital will be used for. Cross-reference the source article with reputable sources (company site, Crunchbase, LinkedIn, major tech news).
+- **Founders and investors are the highest-value fields.** Search for them explicitly, for example
+  `"<company>" founder`, `"<company>" CEO`, `"<company>" investors`, `"<company>" <round>`,
+  plus the company's About page, Crunchbase, and LinkedIn. Read the funding announcement
+  itself: it usually names the founders and every investor.
+  - Record each founder as a full name with role when known, e.g. `Jane Doe (co-founder and CEO)`.
+    Do not leave `founders` empty when any named person is publicly tied to founding the company.
+  - Put the lead in `lead_investor` and every other named backer in `investors`. Do not
+    collapse named investors into "and others".
+  - If a name appears in more than one spelling, use the one the company uses.
 - **Normalize names**: remove taglines ("shakes up Africa"), descriptive prefixes/suffixes, and extract the official company name.
 - **Exclude**: commercial paper/bond issuances by non-startups, debt repayment notices, airline/corporate debt raises unrelated to startup equity/venture funding, VC fund closes (the fund itself raising), IPO filings/market news, reports/rankings/insights, events/showcases.
 - **Be factual**. If information cannot be verified, use empty string/array and set lower confidence. Do not guess.
