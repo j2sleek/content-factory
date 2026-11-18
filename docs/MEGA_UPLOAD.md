@@ -76,8 +76,10 @@ rclone obscure -
 gh secret set MEGA_PASSWORD_OBSCURED --repo j2sleek/content-factory
 ```
 
-If both `MEGA_PASSWORD` and `MEGA_PASSWORD_OBSCURED` are present, the obscured
-value wins.
+If both `MEGA_PASSWORD` and `MEGA_PASSWORD_OBSCURED` are present,
+`MEGA_PASSWORD` wins: it is obscured at runtime and the supplied
+`MEGA_PASSWORD_OBSCURED` is only used when no plain password is set. A
+mismatched pair logs a warning instead of failing inside rclone.
 
 ### 3. Set the destination path
 
@@ -178,6 +180,7 @@ regenerated, use `--no-ignore-existing` to overwrite it.
 | `rclone is not installed` | Binary missing on the runner | Run `bash scripts/install_rclone.sh`. |
 | `MEGA_EMAIL is not set` | Secret missing | Add the repository secret. |
 | `MEGA_PASSWORD or MEGA_PASSWORD_OBSCURED is required` | Neither password is configured | Add `MEGA_PASSWORD` or `MEGA_PASSWORD_OBSCURED`. |
+| `couldn't decrypt password ... is it obscured?` | `MEGA_PASSWORD_OBSCURED` holds a plain password | Delete that secret and keep `MEGA_PASSWORD`, or set it to the real `rclone obscure` output. |
 | `Could not obscure the MEGA password` | Empty or unreadable password | Re-enter the secret; test `echo 'secret' \| rclone obscure -`. |
 | MEGA login blocked | Too many rclone logins | Wait for the block to clear; keep one upload command per run. See the [rclone MEGA notes](https://rclone.org/mega/). |
 | Upload fails only on scheduled runs | Stale `MEGA_2FA` code, or email/SMS 2FA | Use `MEGA_2FA_SECRET` for TOTP, or a dedicated account without 2FA. |

@@ -148,6 +148,35 @@ class EnvironmentTests(unittest.TestCase):
         obscure.assert_not_called()
         self.assertEqual(env["RCLONE_CONFIG_MEGA_PASS"], "ALREADY_OBSCURED")
 
+    def test_plain_password_wins_over_mismatched_obscured_value(self):
+        output = StringIO()
+        with mock.patch.object(
+            upload_mega, "obscure_password", return_value="RUNTIME"
+        ) as obscure, redirect_stdout(output):
+            env = upload_mega.build_rclone_env(
+                "me@example.com",
+                password="plain-secret",
+                password_obscured="plain-secret",
+                base_env={},
+            )
+        obscure.assert_called_once_with("plain-secret")
+        self.assertEqual(env["RCLONE_CONFIG_MEGA_PASS"], "RUNTIME")
+        self.assertIn("does not match MEGA_PASSWORD", output.getvalue())
+
+    def test_plain_password_wins_over_matching_obscured_value(self):
+        output = StringIO()
+        with mock.patch.object(
+            upload_mega, "obscure_password", return_value="RUNTIME"
+        ), redirect_stdout(output):
+            env = upload_mega.build_rclone_env(
+                "me@example.com",
+                password="plain-secret",
+                password_obscured="RUNTIME",
+                base_env={},
+            )
+        self.assertEqual(env["RCLONE_CONFIG_MEGA_PASS"], "RUNTIME")
+        self.assertNotIn("does not match", output.getvalue())
+
     def test_twofa_is_optional(self):
         env = upload_mega.build_rclone_env(
             "me@example.com",

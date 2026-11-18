@@ -40,7 +40,7 @@ Go to: `https://github.com/j2sleek/content-factory/settings/secrets/actions`
 | `ELEVENLABS_VOICE_ID` | ElevenLabs voice page | Optional: the licensed channel voice ID. Required with the API key for audio. |
 | `MEGA_EMAIL` | MEGA account | Optional: enables the MEGA audio archive. |
 | `MEGA_PASSWORD` | MEGA account | Optional: MEGA password, obscured at runtime. Use `MEGA_PASSWORD_OBSCURED` instead if preferred. |
-| `MEGA_PASSWORD_OBSCURED` | `rclone obscure -` | Optional alternative to `MEGA_PASSWORD`; takes precedence when both are set. |
+| `MEGA_PASSWORD_OBSCURED` | `rclone obscure -` | Optional alternative to `MEGA_PASSWORD`; only used when `MEGA_PASSWORD` is empty. Must be the obscured output, not the plain password. |
 | `MEGA_2FA` | MEGA account | Optional: a current time-based code for a one-off manual run; not suitable for scheduled uploads. |
 | `MEGA_2FA_SECRET` | MEGA authenticator setup | Optional: base32 TOTP secret; the script generates a fresh code per upload. |
 

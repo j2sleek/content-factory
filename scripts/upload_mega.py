@@ -143,10 +143,24 @@ def build_rclone_env(
     if not email:
         raise MegaUploadError("MEGA_EMAIL is not set.")
     obscured = password_obscured.strip()
+    if password:
+        # Always obscure a readable password at runtime. When an obscured value
+        # is also supplied, compare the two so a stale or mistyped secret shows
+        # up here instead of failing later inside rclone with an opaque
+        # "couldn't decrypt password" error.
+        runtime_obscured = obscure_password(password)
+        if obscured and obscured != runtime_obscured:
+            log(
+                "WARNING: MEGA_PASSWORD_OBSCURED does not match MEGA_PASSWORD; "
+                "using MEGA_PASSWORD."
+            )
+        obscured = runtime_obscured
     if not obscured:
-        obscured = obscure_password(password)
-    if not obscured:
-        raise MegaUploadError("MEGA_PASSWORD or MEGA_PASSWORD_OBSCURED is required.")
+        raise MegaUploadError(
+            "MEGA_PASSWORD or MEGA_PASSWORD_OBSCURED is required. "
+            "MEGA_PASSWORD_OBSCURED must be the output of `rclone obscure`, "
+            "not the plain password."
+        )
 
     env = dict(base_env if base_env is not None else os.environ)
     # Do not pass the readable password (or the MEGA-specific settings) to the
@@ -258,10 +272,10 @@ def check_environment(args: argparse.Namespace) -> int:
     log(f"Matching files: {len(files)}")
     log(f"Destination: {destination}")
     log(f"MEGA_EMAIL: {'set' if os.environ.get('MEGA_EMAIL') else 'not set'}")
-    if os.environ.get("MEGA_PASSWORD_OBSCURED"):
+    if os.environ.get("MEGA_PASSWORD"):
+        password_status = "set (plain, obscured at runtime)"
+    elif os.environ.get("MEGA_PASSWORD_OBSCURED"):
         password_status = "set (obscured)"
-    elif os.environ.get("MEGA_PASSWORD"):
-        password_status = "set (plain)"
     else:
         password_status = "not set"
     log(f"MEGA_PASSWORD: {password_status}")
@@ -381,6 +395,18 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def log_failure(message: str) -> None:
+    """Log an error, and surface it as an annotation on GitHub Actions.
+
+    Both MEGA steps use ``continue-on-error`` so a storage outage cannot throw
+    away a finished audio run. The annotation keeps the failure visible in the
+    run summary instead of hiding behind a green check mark.
+    """
+    log(f"ERROR: {message}")
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::warning title=MEGA upload failed::{message}", flush=True)
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -390,7 +416,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             return check_environment(args)
         return run_upload(args)
     except MegaUploadError as exc:
-        log(f"ERROR: {exc}")
+        log_failure(str(exc))
         return 1
     except KeyboardInterrupt:
         log("Interrupted.")
